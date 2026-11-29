@@ -4,11 +4,11 @@
 # installs all .deb packages.
 #
 # Usage:
-#   RYOKU_RELEASE_URLS="https://github.com/OWNER/REPO/releases/download/v1.2.3" bash install-online.sh
+#   RYOKU_RELEASE_URLS="https://github.com/OWNER/REPO/releases/download/v1.2.4-4" bash install-online.sh
 #   (Multiple space-separated URLs can be provided as fallbacks)
 set -euo pipefail
 
-VER="${RYOKU_VER:-1.2.3}"
+VER="${RYOKU_VER:-1.2.4-4}"
 BASE_URLS="${RYOKU_RELEASE_URLS:-https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/download/v${VER}}"
 WORK_DIR="$(mktemp -d /tmp/ryoku-install.XXXXXX)"
 trap 'rm -rf "$WORK_DIR"' EXIT

@@ -122,8 +122,32 @@ Item {
     }
 
     property bool systemFull: false
-    readonly property bool pendingAction: Updates.available
+    property bool aptHost: false
+    readonly property bool pendingAction: pg.aptHost || Updates.available
         || (pg.systemFull && Updates.packages.length > 0)
+
+    function configureAPT() {
+        pg.aptHost = true;
+        if (pg.notificationScope !== "both") {
+            pg.notificationTouched = true;
+            pg.notificationScope = "both";
+            pg.saveNotificationScope();
+        }
+        if (!pg.systemFull) {
+            pg.systemTouched = true;
+            pg.systemFull = true;
+            pg.persistSystemFull();
+        }
+    }
+
+    Process {
+        command: ["ryoku-host", "pkgmgr"]
+        environment: Spawn.env
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: if (this.text.trim() === "apt") pg.configureAPT()
+        }
+    }
     property bool systemTouched: false
     property bool systemSavePending: false
 
@@ -634,8 +658,11 @@ Item {
 
     // idle list: incoming commits when behind, else the recent history the
     // installed version contains, so the page is informative either way.
-    readonly property var sectionModel: Updates.available ? Updates.updates : Updates.recent
-    readonly property string sectionLabel: Updates.available ? I18n.tr("INCOMING COMMITS") : I18n.tr("RECENT CHANGES")
+    readonly property var sectionModel: pg.aptHost
+        ? Updates.updates.concat(Updates.packages)
+        : (Updates.available ? Updates.updates : Updates.recent)
+    readonly property string sectionLabel: pg.aptHost ? I18n.tr("APT PACKAGE UPDATES")
+        : (Updates.available ? I18n.tr("INCOMING COMMITS") : I18n.tr("RECENT CHANGES"))
 
     // ── head: eyebrow, Fraunces title, blurb (matches every settings page) ──
     Column {
@@ -863,6 +890,7 @@ Item {
                     font.letterSpacing: Tokens.trackMark
                 }
                 Seg {
+                    visible: !pg.aptHost
                     options: pg.notificationLabels
                     current: pg.notificationLabels[pg.notificationKeys.indexOf(pg.notificationScope)]
                     onChose: label => {
@@ -872,7 +900,18 @@ Item {
                     }
                 }
                 Text {
-                    text: I18n.tr("Only changes the update indicator, not what Update now installs.")
+                    visible: pg.aptHost
+                    text: I18n.tr("BOTH")
+                    color: Tokens.ink
+                    font.family: Tokens.ui
+                    font.pixelSize: Tokens.fSmall
+                    font.weight: Font.Medium
+                    font.letterSpacing: Tokens.trackMark
+                }
+                Text {
+                    text: pg.aptHost
+                        ? I18n.tr("APT updates Ryoku and system packages together from the configured repositories.")
+                        : I18n.tr("Only changes the update indicator, not what Update now installs.")
                     color: Tokens.inkMuted; font.family: Tokens.ui
                     font.pixelSize: Tokens.fSmall
                     width: parent.width
@@ -1329,6 +1368,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pg.phase === "idle" && !pg.starting
                 spacing: Tokens.s2
+                enabled: !pg.aptHost
+                opacity: enabled ? 1 : 0.45
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.tr("INCLUDE SYSTEM")

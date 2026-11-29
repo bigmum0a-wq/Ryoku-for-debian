@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Package version (e.g. 1.2.3-1)'
+        description: 'Package version (e.g. 1.2.4-4)'
         required: true
-        default: '1.2.3-1'
+        default: '1.2.4-4'
 
 permissions:
   contents: write
@@ -26,11 +26,18 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             PKGVER="${{ inputs.version }}"
-            TAG="v${PKGVER%%-*}"
+            TAG="v${PKGVER}"
           else
             TAG="${GITHUB_REF_NAME}"
             RAW="${TAG#v}"
-            PKGVER="${RAW}-1"
+            SOURCE_PKGVER="$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' debian/changelog)"
+            if [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+              PKGVER="$RAW"
+            elif [ "${SOURCE_PKGVER%%-*}" = "$RAW" ]; then
+              PKGVER="$SOURCE_PKGVER"
+            else
+              PKGVER="${RAW}-1"
+            fi
           fi
           echo "pkgver=$PKGVER" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -103,7 +110,7 @@ jobs:
             Ryoku Desktop for Debian (${{ steps.ver.outputs.tag }}).
 
             ### Included
-            - 7 native `.deb` packages (`ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell`, `ryoku-cli`, `ryoku-palette-bridge`, `ryoku-blobs`, `ryoku-archive-keyring`)
+            - 9 `.deb` packages (`ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell`, `ryoku-cli`, `ryoku-palette-bridge`, `ryoku-blobs`, `ryoku-archive-keyring`, `ryoku-starship`, `ryoku-matugen`)
             - `ryoku-deb-repo-*.tar.gz` (full GPG-signed APT repository)
             - `SHA256SUMS`, `SHA256SUMS.asc`, and `ryoku-debian-release.pub.asc` (Ed25519 signing key)
             - `install-online.sh`

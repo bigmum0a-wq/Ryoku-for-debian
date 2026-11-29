@@ -62,7 +62,7 @@ gnome-keyring	gnome-keyring	desktop
 gnome-themes-extra	gnome-themes-extra	desktop	
 go	go	dev	
 gpk	gpk	desktop	Ryoku-owned Debian package.
-gpu-screen-recorder	gpu-screen-recorder	desktop	Ryoku-owned Debian package.
+gpu-screen-recorder	-	desktop	Not in Debian stable; install from Ryoku Recording settings through Flathub.
 grim	grim	desktop	
 gst-libav	gstreamer1.0-libav	desktop	
 gst-plugins-bad	gstreamer1.0-plugins-bad	desktop	

@@ -253,8 +253,8 @@ Fedora RPMs are built for every release listed in `fedora/releases`, currently
 the signed binary repository:
 
 ```sh
-RYOKU_PKGVER=1.2.3 \
-RYOKU_RELEASE=v1.2.3 \
+RYOKU_PKGVER=1.2.4 \
+RYOKU_RELEASE=v1.2.4 \
 RYOKU_CHANNEL=stable \
 RYOKU_SRPM_OUT=/tmp/ryoku-srpms \
   fedora/packages/rpm/prepare-srpms.sh

@@ -450,9 +450,37 @@ Item {
     property string infoVersion: ""
     property bool recorderProbeDone: false
     property bool recorderAvailable: false
+    property bool recorderInstalled: false
     property string recorderUnavailableReason: ""
+    property bool debianFlatpakInstallAvailable: false
     property var supportedCodecs: ["h264", "hevc", "av1"]
     property var supportedEncoders: ["gpu", "cpu"]
+
+    function installDebianRecorder() {
+        if (!pg.debianFlatpakInstallAvailable)
+            return;
+        const install = "set -e; "
+            + "sudo apt-get update && sudo apt-get install -y flatpak && "
+            + "sudo flatpak remote-add --if-not-exists --system flathub https://flathub.org/repo/flathub.flatpakrepo && "
+            + "sudo flatpak install --system --noninteractive flathub com.dec05eba.gpu_screen_recorder; "
+            + "printf '\\nInstallation terminée. Fermez ce terminal puis rouvrez cette page.\\n'; "
+            + "read -r _";
+        Spawn.runApp(["kitty", "--hold", "--class=dev.ryoku.recording.install", "-e", "sh", "-c", install], { label: "kitty" });
+    }
+
+    Process {
+        id: debianFlatpakProbe
+        command: ["sh", "-c", ". /etc/os-release; major=${VERSION_ID%%.*}; [ \"$ID\" = debian ] && [ \"$major\" -ge 13 ] && [ \"$(dpkg --print-architecture)\" = amd64 ]"]
+        running: true
+        onExited: code => pg.debianFlatpakInstallAvailable = code === 0
+    }
+
+    Process {
+        id: recorderInstallProbe
+        command: ["ryoku-gpu-screen-recorder", "--version"]
+        running: true
+        onExited: code => pg.recorderInstalled = code === 0
+    }
 
     // Whether apps can actually be offered a source to pick. Screen sharing can
     // be entirely dead with nothing on screen to show for it, so ask the portal
@@ -502,7 +530,7 @@ Item {
     }
     Process {
         id: recorderProbe
-        command: ["sh", "-c", "command -v gpu-screen-recorder >/dev/null && exec gpu-screen-recorder --info"]
+        command: ["ryoku-gpu-screen-recorder", "--info"]
         running: true
         stdout: StdioCollector { id: recorderProbeOut }
         stderr: StdioCollector {}
@@ -738,14 +766,34 @@ Item {
                 visible: pg.recordStatus === "ready" && pg.recorderProbeDone && !pg.recorderAvailable
                 width: col.colWidth
                 title: I18n.tr("RECORDING UNAVAILABLE")
-                Text {
+                Column {
                     width: parent.width
-                    leftPadding: Tokens.s4; rightPadding: Tokens.s4
-                    topPadding: Tokens.s3; bottomPadding: Tokens.s3
-                    wrapMode: Text.WordWrap
-                    text: pg.recorderUnavailableReason
-                    color: Tokens.inkMuted; font.family: Tokens.ui
-                    font.pixelSize: Tokens.fSmall
+                    spacing: Tokens.s3
+                    Text {
+                        width: parent.width
+                        leftPadding: Tokens.s4; rightPadding: Tokens.s4
+                        topPadding: Tokens.s3
+                        wrapMode: Text.WordWrap
+                        text: pg.recorderUnavailableReason
+                        color: Tokens.inkMuted; font.family: Tokens.ui
+                        font.pixelSize: Tokens.fSmall
+                    }
+                    Text {
+                        visible: pg.debianFlatpakInstallAvailable && !pg.recorderInstalled
+                        width: parent.width - Tokens.s4 * 2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        wrapMode: Text.WordWrap
+                        text: I18n.tr("On Debian 13+, install the Flathub app system-wide. Recording still needs an encoder supported by this GPU and session.")
+                        color: Tokens.inkMuted; font.family: Tokens.ui
+                        font.pixelSize: Tokens.fSmall
+                    }
+                    Btn {
+                        visible: pg.debianFlatpakInstallAvailable && !pg.recorderInstalled
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: I18n.tr("Install GPU Screen Recorder (Flatpak)")
+                        primary: true
+                        onAct: pg.installDebianRecorder()
+                    }
                 }
             }
 

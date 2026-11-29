@@ -60,7 +60,7 @@ codec_is_listed() {
 choose_available_codec() {
   local -n selected_codec="$1" selected_container="$2" selected_encoder="$3"
   local info codecs requested="$selected_codec" candidate
-  info="$(gpu-screen-recorder --info 2>/dev/null)" || info=""
+  info="$(ryoku-gpu-screen-recorder --info 2>/dev/null)" || info=""
   # GSR could not probe the GPU at all; its own run reports why.
   [[ $info == *section=video_codecs* ]] || return 0
   codecs="$(video_codecs "$info")"
@@ -104,9 +104,12 @@ choose_available_codec() {
   return 1
 }
 
-# ── GSR's per-recording IPC socket (one Ryoku capture at a time). gsr-cli talks
-# to the running recorder through it for status, pause/resume, and a clean stop.
-GSR_SOCKET="${XDG_RUNTIME_DIR:-/tmp}/ryoku-gsr.sock"
+# ── GSR's per-recording IPC socket (one Ryoku capture at a time). Keep it under
+# the user's cache so native and Flatpak processes can reach the same socket.
+GSR_SOCKET_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku"
+mkdir -p "$GSR_SOCKET_DIR"
+chmod 700 "$GSR_SOCKET_DIR"
+GSR_SOCKET="$GSR_SOCKET_DIR/recording.sock"
 
 # ── Hub-owned recording settings (~/.config/ryoku/recording.json), written only
 # by the daemon (ryoku-shell record settings). This script reads them; env vars
@@ -173,7 +176,7 @@ mkdir -p "$STATE_DIR" 2>/dev/null || true
 # it is the exact, Ryoku-scoped liveness check -- a foreign gpu-screen-recorder is
 # invisible to it.
 recorder_running() {
-  gsr-cli -ipc "$GSR_SOCKET" status >/dev/null 2>&1
+  ryoku-gsr-cli -ipc "$GSR_SOCKET" status >/dev/null 2>&1
 }
 
 # ── focused output through the seam (compositor-neutral). Empty when it cannot be
@@ -455,8 +458,8 @@ start_recording() {
     notify "Screen recording" "A recording is already running"
     return 0
   fi
-  require_command gpu-screen-recorder "GPU Screen Recorder"
-  require_command gsr-cli gsr-cli
+  require_command ryoku-gpu-screen-recorder "GPU Screen Recorder"
+  require_command ryoku-gsr-cli gsr-cli
 
   rm -f "$PID_FILE" "$STOP_FILE" "$STATUS_FILE" "$GSR_SOCKET"
 
@@ -541,7 +544,7 @@ start_recording() {
   printf '%s\n' "$path" >"$LAST_FILE" 2>/dev/null || true
 
   local -a cmd=(
-    gpu-screen-recorder
+    ryoku-gpu-screen-recorder
     "${target[@]}"
     -f "$fps"
     -k "$codec"
@@ -575,9 +578,9 @@ stop_recording() {
   # gsr-cli stop finalizes the container (writes the moov atom) and prints the
   # saved path; a SIGINT can truncate a region capture, so prefer the socket while
   # it answers and only fall back to a signal when the socket is dead.
-  if gsr-cli -ipc "$GSR_SOCKET" status >/dev/null 2>&1; then
+  if ryoku-gsr-cli -ipc "$GSR_SOCKET" status >/dev/null 2>&1; then
     : >"$STOP_FILE"
-    gsr-cli -ipc "$GSR_SOCKET" stop || true
+    ryoku-gsr-cli -ipc "$GSR_SOCKET" stop || true
   elif [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
     : >"$STOP_FILE"
     kill -INT "$pid" 2>/dev/null || true
@@ -598,8 +601,8 @@ stop_recording() {
 # ── pause/resume toggle the live capture through the IPC socket; gsr-cli's own
 # reply is relayed back to the shell by the daemon.
 set_paused() {
-  require_command gsr-cli gsr-cli
-  gsr-cli -ipc "$GSR_SOCKET" set-paused "$1"
+  require_command ryoku-gsr-cli gsr-cli
+  ryoku-gsr-cli -ipc "$GSR_SOCKET" set-paused "$1"
 }
 
 # reads the backend identity for the Hub. version comes from gpu-screen-recorder
@@ -607,10 +610,10 @@ set_paused() {
 # codec GSR reports through --info. Any parse miss degrades to "GPU".
 info_recording() {
   local version="" encoder="GPU"
-  if command -v gpu-screen-recorder >/dev/null 2>&1; then
-    version="$(gpu-screen-recorder --version 2>/dev/null | head -n1 | tr -d '\n' || true)"
+  if ryoku-gpu-screen-recorder --version >/dev/null 2>&1; then
+    version="$(ryoku-gpu-screen-recorder --version 2>/dev/null | head -n1 | tr -d '\n' || true)"
     local info vendor codec_line
-    info="$(gpu-screen-recorder --info 2>/dev/null || true)"
+    info="$(ryoku-gpu-screen-recorder --info 2>/dev/null || true)"
     if [[ -n $info ]]; then
       vendor="$(printf '%s\n' "$info" | sed -n 's/^vendor|\(.*\)$/\1/p' | head -n1 || true)"
       codec_line="$(printf '%s\n' "$info" | grep -Em1 '^(h264|hevc|av1)' || true)"

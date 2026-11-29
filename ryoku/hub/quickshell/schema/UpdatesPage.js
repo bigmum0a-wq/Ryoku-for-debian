@@ -25,7 +25,7 @@ var rows = [
         "group": "UPDATE NOTIFICATIONS",
         "key": "update_notifications",
         "label": "Update notifications",
-        "desc": "Show Ryoku updates, system package updates, or both in the bar",
+        "desc": "Filter the update indicator by Ryoku or system packages; APT updates both together, so Both is fixed",
         "ctl": "seg",
         "src": "hub.toml), TOML table [ui], field update_notifications",
         "opts": ["ryoku", "system", "both"]
@@ -35,7 +35,7 @@ var rows = [
         "group": "UPDATE NOW",
         "key": "update_system",
         "label": "Include system packages",
-        "desc": "Update now also takes the distribution's packages, kernel included (ryoku update --system)",
+        "desc": "On Arch, Void and Fedora this includes system packages; on APT, Ryoku and system packages update together automatically",
         "ctl": "sw",
         "src": "hub.toml), TOML table [ui], field update_system"
     }

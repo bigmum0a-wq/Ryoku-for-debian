@@ -55,6 +55,8 @@ func repoBase() string {
 			base = host.XBPSRepoBase
 		case host.DNF:
 			base = host.DNFRepoBase
+		case host.APT:
+			base = host.APTRepoBase
 		default:
 			base = sys.RepoBase
 		}

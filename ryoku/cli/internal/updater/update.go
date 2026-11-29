@@ -105,6 +105,8 @@ func updateUsage() string {
 
 Updates the Ryoku packages, re-lays the configuration, reloads the desktop and
 heals what the doctor finds. The base system stays as it is unless --system.
+On APT installations, the update refreshes every configured repository and
+updates Ryoku and system packages together without removing packages.
 
   --system, --full    update the base system packages too
   --channel-switch    allow the run to move between release channels
@@ -125,10 +127,10 @@ heals what the doctor finds. The base system stays as it is unless --system.
 // optional post snapshot. Each stage is published to the run-state file so the
 // update island and Hub show real, determinate progress.
 //
-// It updates the Ryoku set only (ryokuset.go). The base system and its kernel
-// come from Arch or CachyOS, whichever the box installed, and stay the user's
-// to take with `sudo pacman -Syu`; the run reports what is waiting there.
-// `--system` runs that lane too, in one command.
+// Arch, Void and Fedora keep the Ryoku and distribution update lanes separate;
+// `--system` includes the distribution lane. APT has one configured source set,
+// so it refreshes those sources and updates Ryoku and system packages together,
+// prioritizing the host release and refusing removals.
 func Update(args []string) (err error) {
 	// The Hub's plumbing: start a background run, hand it the password, stop it.
 	if len(args) > 0 {
@@ -175,6 +177,9 @@ func Update(args []string) (err error) {
 			updateForce = true
 		}
 	}
+	if updatePackageManager() == host.APT && channelSwitch {
+		return errors.New(i18n.T("APT updates follow the configured repositories and do not support Ryoku channel switching."))
+	}
 
 	// One update at a time: a second run mid-transaction (a double-click, a timer
 	// racing a manual update) can corrupt pacman or the config swap. Best-effort
@@ -204,9 +209,12 @@ func Update(args []string) (err error) {
 	// through the Hub (authorizeGUI).
 	primeSudo()
 
-	checkout := sys.ResolveRepo() != ""
+	checkout := sys.ResolveRepo() != "" && updatePackageManager() != host.APT
+	if !checkout && updatePackageManager() == host.APT {
+		withSystem = true
+	}
 	var failedBuild channelBuild
-	if !checkout {
+	if !checkout && updatePackageManager() != host.APT {
 		channel := ryokuChannel()
 		if build, ok := channelBuildStatus(channel); ok {
 			if build.inProgress(time.Now()) && !updateForce {
@@ -293,6 +301,9 @@ func Update(args []string) (err error) {
 		progress.at("finalize")
 		snapperPost(pre, "ryoku-update")
 		return finishRun()
+	}
+	if updatePackageManager() == host.APT {
+		return updateAPT(pre)
 	}
 
 	progress.at("packages")
@@ -595,6 +606,96 @@ func runSystemLane(pending []updateItem) {
 	}
 }
 
+func updateAPT(pre string) error {
+	targetRelease := aptTargetRelease()
+	if targetRelease == "" {
+		err := errors.New(i18n.T("Could not determine this system's APT release; refusing an unpinned system upgrade."))
+		progress.fail(err)
+		return err
+	}
+	progress.at("packages")
+	progress.logf(i18n.T("Refreshing all configured APT repositories, including the Ryoku Debian port"))
+	if err := runInhibited("APT repository refresh", []string{"sudo", "apt-get", "update"}); err != nil {
+		wrapped := fmt.Errorf(i18n.T("APT could not refresh its repositories: %w"), err)
+		progress.fail(wrapped)
+		return wrapped
+	}
+	if !aptTargetReleaseAvailable(targetRelease) {
+		err := fmt.Errorf(i18n.T("the configured APT sources do not publish this system's release %s; refusing an unpinned upgrade"), targetRelease)
+		progress.fail(err)
+		return err
+	}
+
+	progress.at("system")
+	progress.logf(i18n.T("Upgrading system and Ryoku packages with APT, prioritizing %s and forbidding package removals"), targetRelease)
+	if err := runInhibited("APT package upgrade", systemUpgradeArgs()); err != nil {
+		wrapped := fmt.Errorf(i18n.T("APT package upgrade failed: %w"), err)
+		progress.fail(wrapped)
+		return wrapped
+	}
+	progress.skip("aur")
+	progress.skip("flatpak")
+
+	if sys.Exists("/usr/bin/ryoku") {
+		handoff := []string{"ryoku", "update", "--stage2", pre, "--system"}
+		if verboseLog {
+			handoff = append(handoff, "--verbose")
+		}
+		con.handoff()
+		if err := syscall.Exec("/usr/bin/ryoku", handoff, os.Environ()); err != nil {
+			fmt.Fprintf(os.Stderr, i18n.T("warning: could not hand off to the updated binary: %v\n"), err)
+		}
+	}
+	return updateStage2(pre, true)
+}
+
+func aptTargetRelease() string {
+	body, err := os.ReadFile("/etc/os-release")
+	if err != nil {
+		return ""
+	}
+	var codename string
+	for _, line := range strings.Split(string(body), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		if !ok || key != "VERSION_CODENAME" && key != "DEBIAN_CODENAME" {
+			continue
+		}
+		value = strings.Trim(strings.TrimSpace(value), "\"'")
+		if value != "" {
+			codename = value
+			break
+		}
+	}
+	for _, r := range codename {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '+' || r == '-') {
+			return ""
+		}
+	}
+	return codename
+}
+
+func aptTargetReleaseAvailable(target string) bool {
+	cmd := exec.Command("apt-cache", "policy", "base-files")
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		_, metadata, ok := strings.Cut(line, "release ")
+		if !ok {
+			continue
+		}
+		for _, field := range strings.Split(metadata, ",") {
+			key, value, ok := strings.Cut(strings.TrimSpace(field), "=")
+			if ok && key == "n" && value == target {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // reportSystemLane names what the other lane is holding and the one command
 // that takes it. Silence here would read as "everything is up to date", which
 // is the whole failure this split has to avoid.
@@ -760,12 +861,13 @@ const RyokuOverwriteGlob = "/usr/bin/ryoku-*," +
 	"/usr/lib/environment.d/*ryoku*," +
 	"/usr/share/ryoku/xdg/dbus-1/services/*"
 
-// systemUpgradeArgs is the user's lane, run only by `ryoku update --system`:
-// the full sysupgrade, kernel included, exactly what `sudo pacman -Syu` does
-// by hand. It keeps the --overwrite glob so a seeded path a Ryoku package now
-// owns cannot abort the transaction here either.
+// systemUpgradeArgs is the distribution update lane. APT targets the host
+// release, allows new dependencies, and forbids removals; the other managers
+// use their native system upgrade transaction.
 func systemUpgradeArgs() []string {
 	switch updatePackageManager() {
+	case host.APT:
+		return []string{"sudo", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "--target-release", aptTargetRelease(), "upgrade", "--with-new-pkgs", "--no-remove", "-y"}
 	case host.XBPS:
 		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
 	case host.DNF:
@@ -1829,6 +1931,9 @@ func printReleaseChoices() {
 }
 
 func printUnstableBuilds() {
+	if updatePackageManager() == host.APT {
+		return
+	}
 	channel := packagedChannel()
 	release := sys.ReadRelease()
 	fmt.Printf(i18n.T("UNSTABLE BUILDS  repo.ryoku.dev, channel: %s\n"), orDash(sys.DisplayChannel(channel)))
@@ -1857,6 +1962,10 @@ func printUnstableBuilds() {
 // runs, what it can move to, and how; a checkout box is told releases do not
 // apply to it instead of being shown nothing.
 func printReleases() {
+	if updatePackageManager() == host.APT {
+		fmt.Println(i18n.T("Ryoku releases on this system are delivered through the configured APT repository."))
+		return
+	}
 	if sys.ResolveRepo() != "" {
 		fmt.Println(i18n.T("RELEASES  not on this box"))
 		fmt.Printf(i18n.T("  this box builds from a source checkout of %s; releases apply to packaged installs.\n"), ryokuChannel())
@@ -2149,6 +2258,13 @@ func Status(args []string) error {
 		fmt.Printf(i18n.T("channel pin:   %s is older than the installed %s; run `ryoku track %s` to reconcile\n"), orDash(r.Channel), orDash(r.Release), sys.TrackName(r.RecoverChannel))
 	case r.RepositoryNotice != "":
 		fmt.Println(r.RepositoryNotice)
+	case updatePackageManager() == host.APT:
+		count := len(r.Updates) + len(r.Packages)
+		if count > 0 {
+			fmt.Printf(i18n.T("available:     %d package(s) across the configured APT repositories\n"), count)
+		} else {
+			fmt.Println(i18n.T("available:     up to date across the configured APT repositories"))
+		}
 	case r.Available:
 		fmt.Printf(i18n.T("available:     %s\n"), orDash(r.Latest))
 		fmt.Printf(i18n.T("behind:        %d commit(s)\n"), r.Behind)
@@ -2158,7 +2274,13 @@ func Status(args []string) error {
 	// the other lane, named as such: `ryoku update` never moves these, so a
 	// box that reads "up to date" above can still owe its distribution a
 	// kernel.
-	if r.SystemPending > 0 {
+	if updatePackageManager() == host.APT {
+		if len(r.Updates)+len(r.Packages) > 0 {
+			fmt.Println(i18n.T("update:        `ryoku update` applies the APT updates without removing packages"))
+		} else {
+			fmt.Println(i18n.T("update:        no APT updates are waiting"))
+		}
+	} else if r.SystemPending > 0 {
 		switch updatePackageManager() {
 		case host.APT:
 			fmt.Printf(i18n.T("system:        %d package(s) waiting (sudo apt update && sudo apt upgrade -y)\n"), r.SystemPending)
@@ -2249,9 +2371,9 @@ func withSpace(name string) string {
 func buildStatus() statusReport {
 	r := baseStatus()
 	r.RepositoryNotice = fedoraReleaseNotice()
-	// The user's lane, check-only. It never sets Available: `ryoku update`
-	// would not move any of it, and a button that promises otherwise is how a
-	// box ends up looking updated while its kernel never moves.
+	// The distribution package list is separate on Arch, Void and Fedora. On
+	// APT, this list complements the Ryoku package list; the update action moves
+	// both together through APT.
 	r.Packages = systemPackageUpdates()
 	r.SystemPending = len(r.Packages)
 	addRyotunesUpdate(&r)
@@ -2261,6 +2383,26 @@ func buildStatus() statusReport {
 // baseStatus builds the Ryoku-channel report: the git update channel on a
 // checkout, else the [ryoku] repo package versions on a packaged install.
 func baseStatus() statusReport {
+	if updatePackageManager() == host.APT {
+		installed, _ := host.Default().PackageVersion("ryoku-desktop")
+		updates := filterAPTUpdates(true)
+		latest := installed
+		for _, update := range updates {
+			if update.Name == "ryoku-desktop" {
+				latest = update.New
+				break
+			}
+		}
+		return statusReport{
+			Installed: installed,
+			Latest:    latest,
+			Available: len(updates) > 0,
+			Behind:    len(updates),
+			Updates:   updates,
+			Recent:    []updateItem{},
+			Channel:   sys.DisplayChannel(sys.ChannelStable),
+		}
+	}
 	checkout := sys.ResolveRepo() != ""
 	if r, ok := channelStatus(); ok {
 		// a checkout has no release, but it runs a named line (CODENAME)

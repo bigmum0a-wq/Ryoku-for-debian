@@ -21,7 +21,7 @@ const (
 	PacmanRepoBase = "https://repo.ryoku.dev/stable"
 	XBPSRepoBase   = "https://repo.ryoku.dev/stable/void"
 	DNFRepoBase    = "https://repo.ryoku.dev/stable/fedora/$releasever"
-	APTRepoBase    = "https://repo.ryoku.dev/stable/debian"
+	APTRepoBase    = "https://bigmum0a-wq.github.io/Ryoku-for-debian/apt"
 	ryokuRepoName  = "ryoku"
 	xbpsRepoConfig = "20-ryoku.conf"
 	dnfRepoConfig  = "/etc/yum.repos.d/ryoku.repo"
@@ -88,7 +88,13 @@ type RepoPackage struct {
 
 func RepoURLFor(manager PackageManager, channel string) string {
 	base, arch := repoBaseFor(manager), "$arch"
-	if manager == XBPS || manager == DNF || manager == APT {
+	if manager == APT {
+		if channel == sys.ChannelStable {
+			return base
+		}
+		return ""
+	}
+	if manager == XBPS || manager == DNF {
 		arch = "x86_64"
 	}
 	switch {
@@ -607,6 +613,9 @@ func (a *App) RepoPackages() ([]RepoPackage, error) {
 		}
 		return packages, nil
 	}
+	if manager == APT {
+		return nil, fmt.Errorf("APT updates are resolved across all configured sources; there is no separate Ryoku package list")
+	}
 	url, err := a.RepoURL()
 	if err != nil {
 		return nil, err
@@ -805,6 +814,8 @@ func (a *App) installedVersion(manager PackageManager, name string) (string, boo
 		command, args = "xbps-query", []string{"-p", "pkgver", name}
 	} else if manager == DNF {
 		command, args = "rpm", []string{"-q", "--whatprovides", "--qf", "%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n", name}
+	} else if manager == APT {
+		command, args = "dpkg-query", []string{"-W", "-f=${Version}\n", name}
 	}
 	result := a.query(command, args...)
 	if result.Code != 0 {

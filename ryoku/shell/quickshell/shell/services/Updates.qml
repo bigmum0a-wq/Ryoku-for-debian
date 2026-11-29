@@ -14,6 +14,7 @@ Singleton {
 
     property var frame: ({})
     property string notificationScope: "ryoku"
+    property bool aptHost: false
     readonly property bool notifyRyoku: root.notificationScope !== "system"
     readonly property bool notifySystem: root.notificationScope === "system" || root.notificationScope === "both"
     readonly property bool ryokuAvailable: root.frame.available === true
@@ -73,6 +74,18 @@ Singleton {
     }
 
     Process {
+        command: ["ryoku-host", "pkgmgr"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.aptHost = this.text.trim() === "apt";
+                if (root.aptHost)
+                    root.notificationScope = "both";
+            }
+        }
+    }
+
+    Process {
         id: notificationConfig
         property bool reloadPending: false
         command: ["ryoku-hub", "config", "get", "update_notifications"]
@@ -80,7 +93,9 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 var scope = this.text.trim();
-                root.notificationScope = scope === "system" || scope === "both" ? scope : "ryoku";
+                root.notificationScope = root.aptHost
+                    ? "both"
+                    : (scope === "system" || scope === "both" ? scope : "ryoku");
             }
         }
         onExited: {

@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+app_id=com.dec05eba.gpu_screen_recorder
+binary=gpu-screen-recorder
+
+if command -v "$binary" >/dev/null 2>&1; then
+	exec "$binary" "$@"
+fi
+
+if command -v flatpak >/dev/null 2>&1; then
+	for scope in system user; do
+		if flatpak info "--$scope" "$app_id" >/dev/null 2>&1; then
+			exec flatpak run "--$scope" "--command=$binary" "$app_id" "$@"
+		fi
+	done
+fi
+
+printf '%s\n' 'Ryoku: GPU Screen Recorder is not installed.' >&2
+exit 127

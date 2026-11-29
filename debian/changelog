@@ -1,3 +1,11 @@
+ryoku (1.2.4-4) trixie; urgency=medium
+
+  * Adapt Ryoku's update flow and software dependencies for Debian-based systems.
+  * Include the complete PipeWire audio stack in the desktop package dependencies.
+  * Package the current Ryoku window controls and Debian compatibility updates.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 14:30:00 +0000
+
 ryoku (1.1.0-1) trixie; urgency=medium
 
   * Initial release for Debian.

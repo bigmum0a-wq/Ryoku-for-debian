@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# publish-release.sh — Creates a vX.Y.Z tag and pushes branch + tag to GitHub
+# publish-release.sh — Creates a version tag and pushes branch + tag to GitHub
 # in a single command to trigger the release-debian.yml workflow.
 #
-# Usage: bash debian/packages/repo/publish-release.sh v1.2.3
+# Usage: bash debian/packages/repo/publish-release.sh v1.2.4-4
 set -euo pipefail
 
 TAG="${1:-}"
-if [[ -z "$TAG" || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Usage: $0 vX.Y.Z (e.g. $0 v1.2.3)" >&2
+if [[ -z "$TAG" || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]; then
+  echo "Usage: $0 vX.Y.Z[-DEBIAN_REVISION] (e.g. $0 v1.2.4-4)" >&2
   exit 1
 fi
 

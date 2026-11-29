@@ -6,7 +6,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
 
 OUT_DIR=${RYOKU_DEB_OUT:-$SCRIPT_DIR/out}
-PKGVER=${RYOKU_PKGVER:-1.2.3-1}
+PKGVER=${RYOKU_PKGVER:-1.2.4-4}
 SUITE=${RYOKU_DEB_SUITE:-trixie}
 ARCH=${RYOKU_DEB_ARCH:-amd64}
 CODENAME=$(tr -d '[:space:]' < "$REPO_ROOT/CODENAME" 2>/dev/null || echo "Amaterasu")
@@ -238,13 +238,21 @@ STARSHIP_DIR="$WORK_DIR/starship"
 mkdir -p "$STARSHIP_DIR/usr/local/bin" \
          "$STARSHIP_DIR/usr/share/fish/vendor_conf.d" \
          "$STARSHIP_DIR/DEBIAN"
-# Download the pinned musl binary (identical to what `starship init sh` installs)
+# Prefer a matching local binary for offline builds; otherwise download the pinned
+# musl binary (identical to what `starship init sh` installs).
 STARSHIP_VERSION="1.27.0"
 STARSHIP_URL="https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz"
-STARSHIP_SHA256="$(curl -fsSL "${STARSHIP_URL}.sha256" 2>/dev/null || true)"
 STARSHIP_TMP="$WORK_DIR/starship-dl"
 mkdir -p "$STARSHIP_TMP"
-if curl -fsSL --retry 3 -o "$STARSHIP_TMP/starship.tar.gz" "$STARSHIP_URL" 2>/dev/null; then
+STARSHIP_LOCAL_BIN="${RYOKU_STARSHIP_BIN:-}"
+if [ -z "$STARSHIP_LOCAL_BIN" ] && command -v starship >/dev/null 2>&1; then
+  STARSHIP_LOCAL_BIN="$(command -v starship)"
+fi
+if [ -n "$STARSHIP_LOCAL_BIN" ] && [ -x "$STARSHIP_LOCAL_BIN" ] && \
+   "$STARSHIP_LOCAL_BIN" --version 2>/dev/null | grep -q "^starship ${STARSHIP_VERSION}$"; then
+  install -Dm755 "$STARSHIP_LOCAL_BIN" "$STARSHIP_DIR/usr/local/bin/starship"
+  log "Using local starship $STARSHIP_VERSION binary"
+elif curl -fsSL --retry 3 -o "$STARSHIP_TMP/starship.tar.gz" "$STARSHIP_URL" 2>/dev/null; then
   tar -xzf "$STARSHIP_TMP/starship.tar.gz" -C "$STARSHIP_TMP"
   install -Dm755 "$STARSHIP_TMP/starship" "$STARSHIP_DIR/usr/local/bin/starship"
   # Fish auto-init: create a vendor conf.d snippet so every fish session loads starship
@@ -479,7 +487,7 @@ chmod 755 "$DESKTOP_DIR/DEBIAN/postinst"
 
 find "$DESKTOP_DIR/usr/share/ryoku" \( -name "README.md" -o -name "__pycache__" -o -name "*.pyc" \) -exec rm -rf {} + 2>/dev/null || true
 package_deb "ryoku-desktop" "$ARCH" \
-  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin" \
+  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, pipewire-audio, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin" \
   "Ryoku Desktop Environment (metapackage and system configuration)" "$DESKTOP_DIR"
 
 # 8. Index packages into repository
