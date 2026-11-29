@@ -1,19 +1,19 @@
 Architectures: amd64 all
 Codename: trixie
 Components: main
-Date: Sat, 28 Nov 2026 03:08:30 +0000
+Date: Sun, 29 Nov 2026 15:23:09 +0000
 Label: Ryoku Debian
 Origin: Ryoku
 Suite: trixie
 MD5Sum:
- a8c26f69bb609539e735a662135c96f7             5220 main/binary-amd64/Packages
- 99d12de6dab818871a4a58d709ead184             2033 main/binary-amd64/Packages.gz
+ 254a1293cc59503ce50ac361453243eb             5236 main/binary-amd64/Packages
+ 62f8acb10f68bd5bab89d853b534c444             2042 main/binary-amd64/Packages.gz
 SHA1:
- 1db7a88c40b1dc0cad761f58664b8d5ed959c788             5220 main/binary-amd64/Packages
- 4d44bb8d28d79f2c6fadd7917b3976b848943ded             2033 main/binary-amd64/Packages.gz
+ 87fdabc702124554e6bf0d20c43d55eb8723e192             5236 main/binary-amd64/Packages
+ ac56ffca2dd73cde4f8de6828615bb4d8ee19bf3             2042 main/binary-amd64/Packages.gz
 SHA256:
- 61570dd42870f31a4b8ec7ba04d21c4603944d02d231689b4d7281b71d8fae8d             5220 main/binary-amd64/Packages
- b11d2ca5ab4e1a2317a5e6a4716b6653e517b1ccc5bcf0973372c918ce3b5bb5             2033 main/binary-amd64/Packages.gz
+ 828ce438ea9497aeda20d4c5b74eb22946276435f704870693ec704ab24bb85f             5236 main/binary-amd64/Packages
+ 769a90d83f0538a8a647a093746d46c526faa1d15a2c79f2c995c798c3898ce0             2042 main/binary-amd64/Packages.gz
 SHA512:
- e87d0279a36a55433de53bfb34112a1f8fa3841676573c3438b89d39e0f86adcd2794197bc46d1f41698bb0831da6bbe63f07e0319db6671f77c151d4a0c759c             5220 main/binary-amd64/Packages
- 224db150847094625b89792c1dca9f34cbe7dd4f74c6eca907f161060f7464b82813c51c7f036608e0bfeabfa839f3d5f4a3d33e8a94fd78cb056288a6cd8f4b             2033 main/binary-amd64/Packages.gz
+ 92e127d405e90efce0d195b44a1394731f356c9c9213c3b235cd15c45f158cbd4b78e60f7f86f87306b8eb3943f89d44878ede5c9fe2760ead7502f05e54d4bf             5236 main/binary-amd64/Packages
+ 7e59bd5f02b61dc6917eb13ea2d3ef373df1c6cfb9e036c5c49646ec853b5779999ae429a7bb2e1ee3a9a57372424a6534c55706734430ea3623cf4853415a89             2042 main/binary-amd64/Packages.gz
