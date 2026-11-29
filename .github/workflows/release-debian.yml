@@ -52,7 +52,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y \
-            dpkg-dev apt-utils gnupg build-essential \
+            dpkg-dev apt-utils gnupg build-essential git \
             libwayland-bin \
             pkg-config wayland-protocols libwayland-dev \
             libavformat-dev libavcodec-dev libavutil-dev libswscale-dev
