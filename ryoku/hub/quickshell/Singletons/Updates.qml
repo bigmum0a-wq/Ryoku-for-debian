@@ -47,6 +47,8 @@ Singleton {
 
     property var lastChecked: null
     property int tick: 0
+    property bool checking: false
+    property bool checkFailed: false
     readonly property string checkedAgo: {
         root.tick;
         if (!root.lastChecked)
@@ -66,7 +68,12 @@ Singleton {
     }
 
 
-    function check() { root.send("updates.check", {}); }
+    function check() {
+        root.checking = true;
+        root.checkFailed = false;
+        checkTimeout.restart();
+        root.send("updates.check", {});
+    }
 
     function apply(t) {
         try {
@@ -87,7 +94,22 @@ Singleton {
             root.packages = o.packages || [];
             root.available = o.available === true;
             root.lastChecked = new Date();
+            root.checking = false;
+            root.checkFailed = false;
+            checkTimeout.stop();
         } catch (e) {}
+    }
+
+    Timer {
+        id: checkTimeout
+        interval: 120000
+        repeat: false
+        onTriggered: {
+            if (root.checking) {
+                root.checking = false;
+                root.checkFailed = true;
+            }
+        }
     }
 
     function send(method, args) {

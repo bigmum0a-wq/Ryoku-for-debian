@@ -816,6 +816,12 @@ Item {
                             color: Tokens.inkMuted; font.family: Tokens.ui
                             font.pixelSize: Tokens.fSmall
                         }
+                        Text {
+                            visible: Updates.checkFailed
+                            text: I18n.tr("The update check did not return. Check the Ryoku service and network, then retry.")
+                            color: Tokens.alert; font.family: Tokens.ui
+                            font.pixelSize: Tokens.fSmall; wrapMode: Text.WordWrap
+                        }
 
                         MouseArea {
                             visible: Updates.buildState === "building"
@@ -1361,7 +1367,8 @@ Item {
             Btn {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pg.phase === "idle" && !pg.starting
-                text: I18n.tr("CHECK AGAIN")
+                armed: !Updates.checking
+                text: Updates.checking ? I18n.tr("CHECKING…") : I18n.tr("CHECK AGAIN")
                 onAct: Updates.check()
             }
             Row {

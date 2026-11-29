@@ -42,6 +42,9 @@ Item {
     property var presets: []
     property bool listed: false
     property bool listFailed: false
+    property string actionMessage: ""
+    property string dpiAppliedMessage: ""
+    property bool dpiApplyPending: false
 
     property bool dragging: false
     property var frozen: ({ "k": 1, "ox": 0, "oy": 0 })
@@ -332,7 +335,17 @@ Item {
         }
     }
 
-    Process { id: applyProc }
+    Process {
+        id: applyProc
+        onExited: function(code) {
+            if (!pg.dpiApplyPending)
+                return;
+            pg.dpiApplyPending = false;
+            pg.actionMessage = code === 0
+                ? pg.dpiAppliedMessage
+                : I18n.tr("Ryoku could not apply the automatic display scale.");
+        }
+    }
     Process { id: profileProc } // save | load | rm
     Process { id: presetProc } // preset-save | preset-rm
 
@@ -730,15 +743,38 @@ Item {
         return l[pg.nearestScaleIdx(l, target)];
     }
     function dpiAutoscale() {
+        var eligible = 0;
+        var changed = 0;
         for (var i = 0; i < pg.draft.length; i++) {
             var m = pg.draft[i];
             if (m.disabled)
                 continue;
-            m.scale = pg.dpiScale(m);
+            // Never reset a user's scale to 1.0 when the connector/EDID does
+            // not provide physical dimensions. There is no honest DPI estimate
+            // without both pixel and millimetre widths.
+            if (!(m.width > 0) || !(m.physicalWidth > 0))
+                continue;
+            eligible++;
+            var scale = pg.dpiScale(m);
+            if (Math.abs((m.scale || 1) - scale) > 0.001) {
+                m.scale = scale;
+                changed++;
+            }
+        }
+        if (eligible === 0) {
+            pg.actionMessage = I18n.tr("Automatic scaling needs physical display dimensions, which this display did not report.");
+            return;
+        }
+        if (changed === 0) {
+            pg.actionMessage = I18n.tr("The detected display scales are already appropriate.");
+            return;
         }
         // a scale change resizes footprints, so re-flush before applying.
         if (pg.tidyGaps()) pg.normalize();
         pg.tick++;
+        pg.dpiAppliedMessage = I18n.tr("Automatic scaling applied to %1 display(s).").arg(changed);
+        pg.dpiApplyPending = true;
+        pg.actionMessage = I18n.tr("Applying automatic display scaling…");
         pg.apply();
     }
     // clone every other enabled display onto the main one (output mirroring: only
@@ -934,6 +970,20 @@ Item {
             text: I18n.tr("Arrange your displays and set each one's mode. Save a layout to reuse it.")
             color: Tokens.inkMuted; font.family: Tokens.ui
             font.pixelSize: Tokens.fBody; wrapMode: Text.WordWrap
+        }
+        Text {
+            width: Math.min(parent.width, 720)
+            visible: pg.actionMessage.length > 0
+            text: pg.actionMessage
+            color: Tokens.inkMuted; font.family: Tokens.ui
+            font.pixelSize: Tokens.fSmall; wrapMode: Text.WordWrap
+        }
+        Text {
+            width: Math.min(parent.width, 720)
+            visible: pg.listed && !pg.listFailed && pg.monCount < 2
+            text: I18n.tr("Mirror and Extend need at least two detected displays.")
+            color: Tokens.inkMuted; font.family: Tokens.ui
+            font.pixelSize: Tokens.fSmall; wrapMode: Text.WordWrap
         }
     }
 

@@ -1,3 +1,12 @@
+ryoku (1.2.4-7) trixie; urgency=high
+
+  * Keep built-in and installed theme previews readable when palette contrast is invalid.
+  * Remove KDE-only theme selectors that do not change Ryoku's native palette.
+  * Preserve display scaling when physical dimensions are unavailable and report apply results.
+  * Show progress and timeout feedback for manual update checks.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 21:10:00 +0000
+
 ryoku (1.2.4-6) trixie; urgency=high
 
   * Enable native text rendering in the Quickshell shell to test the Qt glyph-cache crash.
