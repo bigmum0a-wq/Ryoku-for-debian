@@ -1,130 +1,98 @@
 Package: ryoku-archive-keyring
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: all
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: gpg
-Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.2.4-4_all.deb
-Size: 1286
-MD5sum: bbcb987c576140c9e7f836627c6279ba
-SHA1: ebcd2a767a7e4d158f7a54286fdcfb7ed8af28d7
-SHA256: 00fab95de35dd58f47d8e92640852d1944a8b1da913459b97503dc0f7d37f639
+Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.2.4-7-1_all.deb
+Size: 1448
+MD5sum: 7f3fa602be34db57440a7c902dc6adb1
+SHA1: 5fbcd969b1720d960cfc7cdf1e3fafefb562f4ab
+SHA256: 0796772e9598438ea9a8dcc636621a8b184b32b7cbd5aa7f85b913288e4ba0bc
 Section: x11
 Priority: optional
 Description: GnuPG archive key and apt sources list for Ryoku Debian repository
 
 Package: ryoku-blobs
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: quickshell
-Filename: pool/main/r/ryoku/ryoku-blobs_1.2.4-4_amd64.deb
-Size: 3542
-MD5sum: 0555d6bb4a957da6dd0575a65b2c7316
-SHA1: 85524691763c181b3ebdd7ce9780b7bbcfc10221
-SHA256: e7d03dd298977f937c0d048abfd86e973d849ca26c4d2c6c7e7792a1a1b77633
+Filename: pool/main/r/ryoku/ryoku-blobs_1.2.4-7-1_amd64.deb
+Size: 3728
+MD5sum: ac1437fc27fde4ecbb10e36e071cbcba
+SHA1: d42792d479bcc73eecd43511a7675589eaca19d6
+SHA256: f23d0e96436509143870525195429f2835dd373c49f17ab685b7d783ae378e99
 Section: x11
 Priority: optional
 Description: Ryoku Blobs and Spatial3D QML components
 
 Package: ryoku-cli
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: apt, dpkg, systemd
-Filename: pool/main/r/ryoku/ryoku-cli_1.2.4-4_amd64.deb
-Size: 4740916
-MD5sum: a1e1ca9cfa98c3e4f01e27d92a064186
-SHA1: 9b92f9fa18d11c96222893dd1be05d15fce53cc8
-SHA256: 8218d9ff0411beae3ac80a33e6c9c1351d46d4c552e9d5a7f494de6846b852a8
+Filename: pool/main/r/ryoku/ryoku-cli_1.2.4-7-1_amd64.deb
+Size: 4363688
+MD5sum: ae085e1a8b18aba73dd45f2fee0c59e6
+SHA1: 21be5dd019c83edffcb34009a3d700e4c0d6df68
+SHA256: 177d4c7d0fa9ea1d271f3ce52fad70a59394f013e331f39e2b50fe93db00ebdf
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Control Plane and Host Abstraction
 
 Package: ryoku-desktop
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: ryoku-cli (>= 1.2.4-4), ryoku-shell (>= 1.2.4-4), ryoku-palette-bridge (>= 1.2.4-4), ryoku-blobs (>= 1.2.4-4), ryoku-desktop-hyprland (>= 1.2.4-4), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, pipewire-audio, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin
-Filename: pool/main/r/ryoku/ryoku-desktop_1.2.4-4_amd64.deb
-Size: 52254596
-MD5sum: 0a1679993a1fa9feac01ae70324e3bd0
-SHA1: 070d5164f4cfe8db6d9909a7a7065d0265f634a0
-SHA256: 1587011f5c594054542328475d38dea675efb9973d85ce04bf71e37dd5e7bc4f
+Depends: ryoku-cli (>= 1.2.4-7-1), ryoku-shell (>= 1.2.4-7-1), ryoku-palette-bridge (>= 1.2.4-7-1), ryoku-blobs (>= 1.2.4-7-1), ryoku-desktop-hyprland (>= 1.2.4-7-1), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, pipewire-audio, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin
+Filename: pool/main/r/ryoku/ryoku-desktop_1.2.4-7-1_amd64.deb
+Size: 50220872
+MD5sum: 5418d404ea689304414e31c77f2e026c
+SHA1: 8cdef1ba73158005ae9a4190a01ae6dc37db6263
+SHA256: 4a21e020ce41039baa60cf7dfbafc600dd3a54e40a887189988b8134d569946a
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Environment (metapackage and system configuration)
 
 Package: ryoku-desktop-hyprland
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: hyprland, ryoku-shell
-Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.2.4-4_amd64.deb
-Size: 1563650
-MD5sum: 0176c2eb9255e689ff4c1b7bc7547d34
-SHA1: 1ff00bb359d74c258b3360534f527ab9453c4150
-SHA256: 2a08c53aaa1f25bcf2213cb749ce09c77645a7102cd7be010fe65839413a0d8b
+Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.2.4-7-1_amd64.deb
+Size: 1446128
+MD5sum: 3487e50eed6dc433baa2d57f4fb26be5
+SHA1: 313ff373eea8f583cfd2b39694aff69b2b51740c
+SHA256: e8e8dc35905d108e79e55cfd59974bb5e2fa25dd991c125d78dfb500cf905c67
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Hyprland compositor integration and configuration
 
-Package: ryoku-matugen
-Version: 4.2.0-1ryoku1
-Architecture: amd64
-Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: libc6, libgcc-s1
-Filename: pool/main/r/ryoku/ryoku-matugen_4.2.0-1ryoku1_amd64.deb
-Size: 2912654
-MD5sum: 1117c98796bbcc3c142243bc4b5c8a00
-SHA1: 86e418fbb83b69ed74f0775644d0982b18076759
-SHA256: 49476e5cd778f940a4ab6430cabf6769e2df2d8a010bd88291f68f46f5b068c6
-Section: x11
-Priority: optional
-Description: Matugen Material You color generator for Ryoku Desktop
- Generates dynamic wallpaper-derived color palettes for Ryoku themes,
- templates, and ryoku-palette-bridge.
-
 Package: ryoku-palette-bridge
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: ryoku-cli
-Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.2.4-4_amd64.deb
-Size: 2306184
-MD5sum: 265ec1c6b394beb2219af30c2442c1c9
-SHA1: b7ed7032bb1a1aaefecfef34f6fe64aafe17d269
-SHA256: 01c4f3caa47d1b13e70472aea70eeec3deaedd29b3f8130fa4320d3ff85b4c23
+Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.2.4-7-1_amd64.deb
+Size: 2125880
+MD5sum: 55848045d929b34bd2c300fa866f8274
+SHA1: 04bc4471f8def0bc02ea088721ce14a6908defc9
+SHA256: 707698ecb0489837cbf6c89bcfc5ddc73445144228c51c35b9f5914b0b4b5206
 Section: x11
 Priority: optional
 Description: Ryoku Palette Bridge for dynamic wallpaper-derived color sync
 
 Package: ryoku-shell
-Version: 1.2.4-4
+Version: 1.2.4-7-1
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: quickshell, bash
-Filename: pool/main/r/ryoku/ryoku-shell_1.2.4-4_amd64.deb
-Size: 22495832
-MD5sum: a648795e0112136c3f601a75c6e95af5
-SHA1: b82eb15bd96dcce5aa7c5ca089a2b0b7273b9986
-SHA256: d8debb8db53413572f4542477d9c6e254eb4887b5e2bed23c9af31d9ed75f149
+Filename: pool/main/r/ryoku/ryoku-shell_1.2.4-7-1_amd64.deb
+Size: 21494316
+MD5sum: 2afc2322677f819af3984b939b095217
+SHA1: b7a053c72c75174aeda77d04b97ade1a05828276
+SHA256: b522de412f873cb2c03679289b4cbca6b0e4a23315121ed666f145040fe5237d
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Shell IPC and supervision daemon
-
-Package: ryoku-starship
-Version: 1.27.0-1ryoku1
-Architecture: amd64
-Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: fish
-Filename: pool/main/r/ryoku/ryoku-starship_1.27.0-1ryoku1_amd64.deb
-Size: 3965938
-MD5sum: 1c03a7b0e472d05f22c4e8560110962c
-SHA1: 66b8e9b087a0e2a61ef1863bde16fdfe7fe7d93d
-SHA256: 8bffc96fafbf938c25fca1fe3e49d0988df45ec6ea8aca58c849bd6d62c823c1
-Section: x11
-Priority: optional
-Description: Starship prompt for Ryoku Desktop (pre-built musl binary)
- Cross-shell prompt used as the default shell experience in Ryoku.
- Automatically initialised for fish via /usr/share/fish/vendor_conf.d.
 
