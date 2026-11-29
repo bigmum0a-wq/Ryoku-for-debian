@@ -22,6 +22,9 @@ Environment=RYOKU_POLKIT_AGENT=1
 # loops, so software decode is cheap.
 Environment=QT_MEDIA_BACKEND=ffmpeg
 Environment=QT_FFMPEG_DECODING_HW_DEVICE_TYPES=
+# Qt 6.8.2 segfaults in QSGDistanceFieldGlyphCache::glyphData -> QRawFont::pathForGlyph
+# on missing/variable glyphs (err=6) unless distance-field glyph caching is disabled.
+Environment=QML_DISABLE_DISTANCEFIELD=1
 # a stray unsupervised daemon (an old deploy, a crashed update) holds the
 # socket and would wedge the unit into its start limit; ask it to quit first.
 # A staged checkout deploy keeps the old lock client beside the old live daemon.
