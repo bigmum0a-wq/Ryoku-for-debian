@@ -60,12 +60,16 @@ enter_ryoku() {
       plasma-kded6.service \
       plasma-xembedsniproxy.service \
       plasma-gmenudbusmenuproxy.service \
+      mako.service \
+      dunst.service \
+      swaync.service \
       2>/dev/null || true
   fi
 
   pkill -u "${USER:-$(id -un)}" -x \
     plasmashell kglobalacceld kded6 xembedsniproxy gmenudbusmenuproxy \
     xdg-desktop-portal-kde xdg-desktop-portal-gnome \
+    mako dunst swaync \
     2>/dev/null || true
 
   # 2. Suppress GTK3/GTK4 CSD titlebar buttons while inside Ryoku so hyprbars
