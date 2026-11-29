@@ -6,7 +6,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
 
 OUT_DIR=${RYOKU_DEB_OUT:-$SCRIPT_DIR/out}
-PKGVER=${RYOKU_PKGVER:-1.2.4-4}
+PKGVER=${RYOKU_PKGVER:-1.2.4-6}
 SUITE=${RYOKU_DEB_SUITE:-trixie}
 ARCH=${RYOKU_DEB_ARCH:-amd64}
 CODENAME=$(tr -d '[:space:]' < "$REPO_ROOT/CODENAME" 2>/dev/null || echo "Amaterasu")
@@ -99,18 +99,10 @@ SHELL_DIR="$WORK_DIR/shell"
 SHELL_BUILD="$WORK_DIR/build/shell"
 mkdir -p "$SHELL_DIR" "$SHELL_BUILD"
 if ! pkg-config --exists wayland-protocols wayland-client libavformat libavcodec libavutil libswscale 2>/dev/null; then
-  log "wayland-protocols dev package not found; staging prebuilt ryoku-shell and fallback livewall"
-  PREBUILT_SHELL="$WORK_DIR/prebuilt-shell"
-  mkdir -p "$PREBUILT_SHELL"
-  ( cd "$REPO_ROOT/ryoku/shell/ipc" && CGO_ENABLED=0 go build -trimpath -mod=vendor -ldflags='-s -w' -o "$PREBUILT_SHELL/ryoku-shell" . )
-  printf '#!/bin/sh\n# ryoku-livewall fallback stub\nexit 0\n' > "$PREBUILT_SHELL/ryoku-livewall"
-  chmod 755 "$PREBUILT_SHELL/ryoku-livewall"
-  RYOKU_PREBUILT_DIR="$PREBUILT_SHELL" RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" build
-  RYOKU_PREBUILT_DIR="$PREBUILT_SHELL" RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" install "$SHELL_DIR" systemd
-else
-  RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" build
-  RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" install "$SHELL_DIR" systemd
+  die "cannot build ryoku-shell: install wayland-protocols, libwayland-dev, libavformat-dev, libavcodec-dev, libavutil-dev, and libswscale-dev for this target distro; refusing to package a stub live-wallpaper player"
 fi
+RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" build
+RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.sh" install "$SHELL_DIR" systemd
 # Build and package ryogami & ryoku-hub so wallpaper daemon and Hub backend are always in /usr/bin
 log "Building ryogami"
 ( cd "$REPO_ROOT/ryoku/shell/ryogami/daemon" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$SHELL_DIR/usr/bin/ryogami" . )

@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma NativeTextRendering
 // Threaded render loop: the frame's blob melt is a per-frame spring plus live
 // scene-graph MultiEffects (menu glass blur, blobs); threaded is vsync-locked and
 // frees the GUI thread so those effects get regular frame deltas and never ghost

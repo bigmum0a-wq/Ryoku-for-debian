@@ -3,7 +3,7 @@
 # with SHA256 checksums and a manifest for GitHub Releases / multi-source hosting.
 set -euo pipefail
 
-VER="${1:-1.2.4-4}"
+VER="${1:-1.2.4-6}"
 EXPORT_DIR="${EXPORT_DIR:-$HOME/ryoku-export}"
 TARBALL="$EXPORT_DIR/ryoku-deb-repo-${VER}.tar.gz"
 OUT_DIR="$EXPORT_DIR/release-parts-${VER}"

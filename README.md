@@ -157,7 +157,7 @@ ryoku materialize
 2. Extract and install:
 
 ```bash
-tar -xzf ryoku-deb-repo-1.2.4-4.tar.gz
+tar -xzf ryoku-deb-repo-1.2.4-6.tar.gz
 sudo dpkg -i out/pool/main/r/ryoku/ryoku-archive-keyring_*.deb
 sudo apt-get update
 sudo apt-get install -y out/pool/main/r/ryoku/*.deb
