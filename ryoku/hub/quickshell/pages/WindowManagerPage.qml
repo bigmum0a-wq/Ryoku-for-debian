@@ -176,6 +176,7 @@ Item {
     // failure is reported and the page re-reads the real state
     property string tilingError: ""
     property bool titlebarButtonsEnabled: true
+    property bool titlebarPluginAvailable: false
 
     Process {
         id: titlebarStatusProc
@@ -189,6 +190,23 @@ Item {
             }
         }
         Component.onCompleted: running = true
+    }
+
+    Process {
+        id: titlebarAvailabilityProc
+        command: ["ryoku-hyprbars-init", "--available"]
+        stdout: StdioCollector { id: titlebarAvailabilityOut }
+        onExited: (code) => {
+            pg.titlebarPluginAvailable = code === 0 && titlebarAvailabilityOut.text.trim() === "true";
+        }
+        Component.onCompleted: running = true
+    }
+
+    Timer {
+        interval: 10000
+        repeat: true
+        running: pg.visible
+        onTriggered: if (!titlebarAvailabilityProc.running) titlebarAvailabilityProc.running = true
     }
 
     Process {
@@ -245,11 +263,14 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     label: I18n.tr("Apple-style window buttons")
-                    desc: I18n.tr("Show close (×), stash (−) and resize (+) buttons in every window frame. Turning off removes the entire titlebar and its space. Super+H (stash) and Super+Q (close) are always available via keyboard regardless.")
+                    desc: pg.titlebarPluginAvailable
+                        ? I18n.tr("Ryoku's close (×), stash (−) and resize (+) buttons are ready. Application-drawn titlebar buttons stay disabled.")
+                        : I18n.tr("Ryoku is preparing a Hyprbars build for this Hyprland. If it remains unavailable, open Plugins > Title bars and rebuild it. Application-drawn titlebar buttons stay disabled.")
                     Sw {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         on: pg.titlebarButtonsEnabled
+                        enabled: pg.titlebarPluginAvailable
                         onToggled: (v) => pg.setTitlebarButtons(v)
                     }
                 }

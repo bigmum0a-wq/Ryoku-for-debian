@@ -3,7 +3,10 @@
 # with SHA256 checksums and a manifest for GitHub Releases / multi-source hosting.
 set -euo pipefail
 
-VER="${1:-1.2.4-6}"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
+SOURCE_PKGVER=$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' "$REPO_ROOT/debian/changelog")
+VER="${1:-${SOURCE_PKGVER:-1.2.4-8-1}}"
 EXPORT_DIR="${EXPORT_DIR:-$HOME/ryoku-export}"
 TARBALL="$EXPORT_DIR/ryoku-deb-repo-${VER}.tar.gz"
 OUT_DIR="$EXPORT_DIR/release-parts-${VER}"

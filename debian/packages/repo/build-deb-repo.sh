@@ -6,11 +6,19 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
 
 OUT_DIR=${RYOKU_DEB_OUT:-$SCRIPT_DIR/out}
-PKGVER=${RYOKU_PKGVER:-1.2.4-6}
+SOURCE_PKGVER=$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' "$REPO_ROOT/debian/changelog")
+PKGVER=${RYOKU_PKGVER:-$SOURCE_PKGVER}
+[ -n "$PKGVER" ] || { printf 'build-deb-repo: error: could not read package version from debian/changelog\n' >&2; exit 1; }
 SUITE=${RYOKU_DEB_SUITE:-trixie}
 ARCH=${RYOKU_DEB_ARCH:-amd64}
 CODENAME=$(tr -d '[:space:]' < "$REPO_ROOT/CODENAME" 2>/dev/null || echo "Amaterasu")
-COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "unknown")
+if [ -n "${GITHUB_SHA:-}" ]; then
+  COMMIT="$GITHUB_SHA"
+elif git -C "$REPO_ROOT" diff --quiet HEAD -- 2>/dev/null; then
+  COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo "unknown")
+else
+  COMMIT="unknown"
+fi
 
 export RYOKU_SRC="$REPO_ROOT"
 export RYOKU_PKGVER="$PKGVER"
@@ -209,19 +217,11 @@ RYOKU_BUILD_DIR="$HYPR_BUILD" "$REPO_ROOT/release/packages/ryoku-desktop-hyprlan
 RYOKU_BUILD_DIR="$HYPR_BUILD" "$REPO_ROOT/release/packages/ryoku-desktop-hyprland/payload.sh" install "$HYPR_DIR" systemd
 rm -rf "$HYPR_DIR/usr/share/ryoku/config/hypr/CHANGELOG.md" \
        "$HYPR_DIR/usr/share/ryoku/config/hypr/plugins/keysounds"
-# Package compiled hyprbars.so into Ryoku's native pluginDir (/usr/lib/hyprland/plugins)
-for _hb_src in \
-  "${RYOKU_HYPRBARS_SO:-}" \
-  "/usr/lib/hyprland/plugins/hyprbars.so" \
-  "$HOME/.local/lib/hyprland/plugins/hyprbars.so" \
-  "$HOME/.local/lib/ryoku/hyprbars.so"; do
-  if [ -n "$_hb_src" ] && [ -f "$_hb_src" ]; then
-    install -Dm755 "$_hb_src" "$HYPR_DIR/usr/lib/hyprland/plugins/hyprbars.so"
-    log "Packaged native hyprbars.so from $_hb_src"
-    break
-  fi
-done
-package_deb "ryoku-desktop-hyprland" "$ARCH" "hyprland, ryoku-shell" \
+# Hyprland plugins are ABI-locked to the exact compositor build. Never copy a
+# plugin from the package-builder host into a generic Debian/Ubuntu package;
+# Ryoku Hub builds the matching plugin on the user's installed compositor.
+package_deb "ryoku-desktop-hyprland" "$ARCH" \
+  "hyprland, ryoku-shell, git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev" \
   "Ryoku Desktop Hyprland compositor integration and configuration" "$HYPR_DIR"
 
 # 7a. starship — build a minimal .deb from the official musl binary (no Rust toolchain required)

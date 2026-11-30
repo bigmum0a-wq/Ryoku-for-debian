@@ -5,11 +5,6 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Package version (e.g. 1.2.4-6)'
-        required: true
-        default: '1.2.4-6'
 
 permissions:
   contents: write
@@ -19,20 +14,25 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:trixie
     steps:
+      - name: Install git for checkout metadata
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Determine version
         id: ver
         run: |
+          SOURCE_PKGVER="$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' debian/changelog)"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            PKGVER="${{ inputs.version }}"
+            PKGVER="$SOURCE_PKGVER"
             TAG="v${PKGVER}"
           else
             TAG="${GITHUB_REF_NAME}"
             RAW="${TAG#v}"
-            SOURCE_PKGVER="$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' debian/changelog)"
-            if [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            if [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)+$ ]]; then
               PKGVER="$RAW"
             elif [ "${SOURCE_PKGVER%%-*}" = "$RAW" ]; then
               PKGVER="$SOURCE_PKGVER"
@@ -52,7 +52,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y \
-            dpkg-dev apt-utils gnupg build-essential git \
+            dpkg-dev apt-utils gnupg build-essential \
             libwayland-bin \
             pkg-config wayland-protocols libwayland-dev \
             libavformat-dev libavcodec-dev libavutil-dev libswscale-dev

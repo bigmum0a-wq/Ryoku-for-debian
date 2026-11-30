@@ -7,6 +7,8 @@
 #
 # Subcommands:
 #   --status         Print "true" or "false" according to persisted state (default: true)
+#   --available      Print whether a current Hyprbars build is installed
+#   --build          Build Hyprbars for the active Hyprland and install it for this user
 #   --set on|off     Persist enabled state and apply immediately
 #   --reload-buttons  Reload Hyprland config to clear and re-register buttons safely
 #                     (hyprbars 1.0 has no clear_buttons; a reload is the only safe reset)
@@ -24,10 +26,84 @@ read_enabled_state() {
   echo "true"
 }
 
+plugin_available() {
+  command -v ryoku-hub >/dev/null 2>&1 || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  local roster
+  roster="$(ryoku-hub desktop plugins list --json 2>/dev/null)" || return 1
+  printf '%s\n' "$roster" | jq -e \
+    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "loaded") and (.path | type == "string" and length > 0))' \
+    >/dev/null 2>&1
+}
+
+matching_plugin_path() {
+  command -v ryoku-hub >/dev/null 2>&1 || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  ryoku-hub desktop plugins list --json 2>/dev/null | jq -r \
+    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "loaded")) | .path // empty' \
+    | head -n 1
+}
+
+find_hyprbars() {
+  local candidate matching
+  if command -v ryoku-hub >/dev/null 2>&1; then
+    matching="$(matching_plugin_path || true)"
+    if [ -n "$matching" ] && [ -f "$matching" ]; then
+      printf '%s\n' "$matching"
+      return 0
+    fi
+    return 1
+  fi
+  for candidate in \
+    "${HOME}/.local/lib/hyprland/plugins/hyprbars.so" \
+    "${HOME}/.local/lib/ryoku/hyprbars.so" \
+    "/usr/lib/hyprland/plugins/hyprbars.so" \
+    "/usr/lib/ryoku/hyprbars.so"; do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+build_hyprbars() {
+  command -v ryoku-hub >/dev/null 2>&1 || {
+    echo "ryoku-hub is unavailable; cannot build the matching Hyprbars plugin." >&2
+    return 1
+  }
+  local cache_dir log_file
+  cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku"
+  mkdir -p "$cache_dir"
+  log_file="$cache_dir/hyprbars-build.log"
+  exec 8>"$cache_dir/hyprbars-build.lock"
+  flock -w 5 8 || { echo "A Hyprbars build is already running." >&2; return 1; }
+  if ! ryoku-hub desktop plugins rebuild hyprbars >"$log_file" 2>&1; then
+    echo "Hyprbars could not be built. Details: $log_file" >&2
+    tail -n 12 "$log_file" >&2 || true
+    return 1
+  fi
+  if ! plugin_available; then
+    echo "The build finished but no ABI-matched Hyprbars plugin was detected. Details: $log_file" >&2
+    return 1
+  fi
+  return 0
+}
+
 case "${1:-}" in
   --status)
     read_enabled_state
     exit 0
+    ;;
+  --available)
+    if plugin_available; then echo "true"; else echo "false"; fi
+    exit 0
+    ;;
+  --build)
+    [ -n "${RYOKU_SESSION_KEY:-}" ] || { echo "Run this from an active Ryoku session." >&2; exit 1; }
+    build_hyprbars || exit $?
+    "$0"
+    exit $?
     ;;
   --set)
     mkdir -p "$STATE_DIR"
@@ -48,26 +124,34 @@ ENABLED="$(read_enabled_state)"
 
 # Master session key guard: never touch compositor/windows outside an active Ryoku session
 [ -n "${RYOKU_SESSION_KEY:-}" ] || exit 0
-
-BAR_SO=""
-for candidate in \
-  "/usr/lib/hyprland/plugins/hyprbars.so" \
-  "/usr/lib/ryoku/hyprbars.so" \
-  "${HOME}/.local/lib/hyprland/plugins/hyprbars.so" \
-  "${HOME}/.local/lib/ryoku/hyprbars.so"; do
-  if [ -f "$candidate" ]; then
-    BAR_SO="$candidate"
-    break
-  fi
-done
-
-[ -n "$BAR_SO" ] || exit 0
 command -v hyprctl >/dev/null 2>&1 || exit 0
 
-# Serialize concurrent invocations (e.g. ready + config.reloaded)
+# Serialize startup and config-reload invocations before attempting a build.
 LOCK_FILE="/tmp/ryoku-hyprbars-init-${HYPRLAND_INSTANCE_SIGNATURE:-default}.lock"
 exec 9>"$LOCK_FILE"
 flock -w 5 9 || exit 0
+
+BAR_SO="$(find_hyprbars || true)"
+if [ -z "$BAR_SO" ] && [ "$ENABLED" = "true" ]; then
+  CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku"
+  mkdir -p "$CACHE_DIR"
+  SESSION_ID="${HYPRLAND_INSTANCE_SIGNATURE:-default}"
+  SESSION_ID="${SESSION_ID//[^a-zA-Z0-9_-]/_}"
+  ATTEMPT_FILE="$CACHE_DIR/hyprbars-build-attempted-${SESSION_ID}"
+  if [ ! -e "$ATTEMPT_FILE" ]; then
+    : > "$ATTEMPT_FILE"
+    if build_hyprbars; then
+      BAR_SO="$(find_hyprbars || true)"
+    else
+      command -v notify-send >/dev/null 2>&1 && notify-send \
+        "Ryoku window buttons unavailable" \
+        "Hyprbars could not be built for this Hyprland. See ~/.cache/ryoku/hyprbars-build.log and Ryoku Hub > Plugins > Title bars." \
+        >/dev/null 2>&1 || true
+    fi
+  fi
+fi
+
+[ -n "$BAR_SO" ] || exit 0
 
 WINSTASH_BIN="ryoku-winstash"
 if [ -x "${HOME}/.local/bin/ryoku-winstash" ]; then

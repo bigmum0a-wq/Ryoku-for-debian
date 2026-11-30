@@ -31,6 +31,20 @@ by this port unless their source, Debian release compatibility, and maintenance
 are documented. Do not install an Arch package or add an Arch repository to
 Debian.
 
+## Hyprland titlebar controls
+
+Hyprbars supplies Ryoku's close, stash, and resize controls. Hyprland plugins
+are tied to the exact installed compositor ABI, so the generic APT package must
+not copy a `.so` built on the release machine. The Ryoku Hyprland package
+provides the build tools and libraries; on the first Ryoku session,
+`ryoku-hyprbars-init` asks the Hub to build Hyprbars against that machine's
+installed Hyprland headers. Application-drawn titlebar controls remain
+suppressed so Ryoku's controls are the only ones shown. If the build cannot
+find matching headers or fails, details are written to
+`~/.cache/ryoku/hyprbars-build.log`; the Hub's Plugins > Title bars page can
+retry the build. Debian Trixie is the package target. Ubuntu still needs
+validation against its specific Hyprland package and development headers.
+
 ## Ubuntu and Debian packages
 
 Ubuntu derives from Debian but has its own releases, package versions, patches,
