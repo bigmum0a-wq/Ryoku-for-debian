@@ -1,12 +1,13 @@
-ryoku (1.2.4-8-1) trixie; urgency=high
+ryoku (1.2.4-8-2) trixie; urgency=high
 
   * Build Hyprbars for the installed Hyprland when no matching plugin is packaged.
   * Keep application-native titlebar buttons suppressed and use Ryoku's controls only.
   * Include the Hyprbars build toolchain and development libraries in the Hyprland package dependencies.
   * Avoid copying ABI-specific plugin binaries from the package-builder host.
   * Derive package versions from this changelog and preserve Git metadata in release builds.
+  * Run release version detection with Bash so its version matching syntax works in CI.
 
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 30 Nov 2026 00:00:00 +0000
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 30 Nov 2026 07:19:18 +0000
 
 ryoku (1.2.4-7) trixie; urgency=high
 

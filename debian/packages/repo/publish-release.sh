@@ -2,12 +2,12 @@
 # publish-release.sh — Creates a version tag and pushes branch + tag to GitHub
 # in a single command to trigger the release-debian.yml workflow.
 #
-# Usage: bash debian/packages/repo/publish-release.sh v1.2.4-8-1
+# Usage: bash debian/packages/repo/publish-release.sh v1.2.4-8-2
 set -euo pipefail
 
 TAG="${1:-}"
 if [[ -z "$TAG" || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)*$ ]]; then
-  echo "Usage: $0 v<package-version> (e.g. $0 v1.2.4-8-1)" >&2
+  echo "Usage: $0 v<package-version> (e.g. $0 v1.2.4-8-2)" >&2
   exit 1
 fi
 

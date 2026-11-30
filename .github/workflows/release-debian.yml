@@ -24,6 +24,7 @@ jobs:
 
       - name: Determine version
         id: ver
+        shell: bash
         run: |
           SOURCE_PKGVER="$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' debian/changelog)"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
