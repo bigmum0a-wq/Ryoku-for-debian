@@ -29,24 +29,20 @@ PanelWindow {
     property int currentPage: 0
     property int appRevision: 0
     property var xdgApps: []
+    property bool xdgScanComplete: false
 
     onOpenChanged: {
         if (open) {
             searchQuery = "";
             currentPage = 0;
             pad.appRevision++;
-            if (!xdgScanProc.running)
+            if (!xdgScanComplete && !xdgScanProc.running)
                 xdgScanProc.running = true;
             openAnim.restart();
             Qt.callLater(() => searchInput.forceActiveFocus());
         } else {
             closeAnim.restart();
         }
-    }
-
-    Component.onCompleted: {
-        if (!xdgScanProc.running)
-            xdgScanProc.running = true;
     }
 
     Connections {
@@ -133,6 +129,7 @@ PanelWindow {
         ]
         stdout: StdioCollector {
             onStreamFinished: {
+                pad.xdgScanComplete = true;
                 try {
                     var parsed = JSON.parse(this.text || "[]");
                     if (Array.isArray(parsed)) pad.xdgApps = parsed;
@@ -380,6 +377,7 @@ PanelWindow {
                                     sourceSize.height: gridFrame.iconPx
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
+                                    asynchronous: true
                                 }
 
                                 Text {
@@ -417,6 +415,7 @@ PanelWindow {
             Repeater {
                 model: pad.pageCount
                 delegate: Rectangle {
+                    id: pageDot
                     required property int index
                     width: pad.currentPage === index ? 10 : 8
                     height: width
@@ -426,9 +425,42 @@ PanelWindow {
                         anchors.fill: parent
                         anchors.margins: -4
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: pad.currentPage = index
+                        onClicked: pad.currentPage = pageDot.index
                     }
                 }
+            }
+        }
+
+        // Keep an explicit escape hatch visible while this full-screen layer
+        // owns keyboard focus, including on touch devices with no Escape key.
+        Rectangle {
+            id: closeButton
+            anchors {
+                right: parent.right
+                verticalCenter: pageDots.verticalCenter
+                rightMargin: Math.max(24, Math.round(parent.width * 0.04))
+            }
+            width: 40
+            height: 36
+            radius: 18
+            color: closeMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.24)
+                : Qt.rgba(1, 1, 1, 0.12)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.24)
+
+            Text {
+                anchors.centerIn: parent
+                text: "×"
+                color: "#ffffff"
+                font.pixelSize: 22
+                font.weight: Font.Medium
+            }
+
+            MouseArea {
+                id: closeMouse
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: pad.close()
             }
         }
     }

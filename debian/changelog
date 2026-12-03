@@ -1,3 +1,11 @@
+ryoku (1.2.4-8-5) trixie; urgency=high
+
+  * Defer Launchpad icon indexing until first use, decode icons asynchronously, and add a close control.
+  * Install curl in the Debian builder so the pinned Starship and Matugen packages are included.
+  * Make repository checksum generation ShellCheck-clean.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Thu, 03 Dec 2026 06:23:44 +0000
+
 ryoku (1.2.4-8-4) trixie; urgency=high
 
   * Gate GPU passthrough on two GPUs, recognize Debian OVMF/libvirt packages, and report unavailable passthrough components accurately.

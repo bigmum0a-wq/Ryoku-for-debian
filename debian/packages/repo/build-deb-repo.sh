@@ -361,6 +361,7 @@ DESKTOP_SHORTCUTS_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modu
 DESKTOP_SHORTCUTS_HELPER="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/desktop_shortcuts.py"
 LAUNCHER_GRID_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/launcher/variants/main/ResultGrid.qml"
 LAUNCHER_MAIN_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/launcher/variants/main/Launcher.qml"
+LAUNCHPAD_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/dock/LaunchpadOverlay.qml"
 APP_CONTEXT_DIALOG_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/DesktopShortcutContextDialog.qml"
 APP_SET_PICKER_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/hub/AppSetPicker.qml"
 APP_SOURCE_BIN="$SHELL_DIR/usr/bin/ryoku-app-source"
@@ -368,10 +369,14 @@ APP_SOURCE_BIN="$SHELL_DIR/usr/bin/ryoku-app-source"
 [ -s "$DESKTOP_SHORTCUTS_HELPER" ] || die "ryoku-desktop payload is missing the XDG Desktop inventory helper"
 [ -s "$LAUNCHER_GRID_QML" ] || die "ryoku-desktop payload is missing the all-apps grid"
 [ -s "$LAUNCHER_MAIN_QML" ] || die "ryoku-desktop payload is missing the launcher entrypoint"
+[ -s "$LAUNCHPAD_QML" ] || die "ryoku-desktop payload is missing the dock Launchpad"
 [ -s "$APP_CONTEXT_DIALOG_QML" ] || die "ryoku-desktop payload is missing the application context dialog"
 [ -s "$APP_SET_PICKER_QML" ] || die "ryoku-desktop payload is missing the launcher app settings picker"
 [ -x "$APP_SOURCE_BIN" ] || die "ryoku-shell payload is missing the application source resolver"
 grep -Fq 'signal contextRequested' "$LAUNCHER_GRID_QML" || die "the all-apps grid must expose its application context action"
+grep -Fq 'property bool xdgScanComplete: false' "$LAUNCHPAD_QML" || die "the Launchpad must cache its one-time icon scan"
+grep -Fq 'asynchronous: true' "$LAUNCHPAD_QML" || die "the Launchpad must decode application icons asynchronously"
+grep -Fq 'onClicked: pad.close()' "$LAUNCHPAD_QML" || die "the Launchpad must expose a working close control"
 grep -Fq 'DesktopShortcutContextDialog' "$LAUNCHER_MAIN_QML" || die "the launcher must connect application context actions to the shared uninstall dialog"
 grep -Fq 'uninstallOnly: true' "$LAUNCHER_MAIN_QML" || die "the launcher context dialog must expose only its safe uninstall flow"
 grep -Fq 'ryoku-app-source' "$APP_CONTEXT_DIALOG_QML" || die "the application context dialog must resolve and verify an app's package source"
@@ -554,7 +559,7 @@ else
     -o "$OUT_DIR/dists/$SUITE/InRelease" "$OUT_DIR/dists/$SUITE/Release"
   (
     cd "$POOL_DIR"
-    sha256sum *.deb > SHA256SUMS
+    sha256sum -- *.deb > SHA256SUMS
     gpg --batch --yes --pinentry-mode loopback -u "$EXPECTED_FPR" --clearsign \
       -o SHA256SUMS.asc SHA256SUMS
   )
