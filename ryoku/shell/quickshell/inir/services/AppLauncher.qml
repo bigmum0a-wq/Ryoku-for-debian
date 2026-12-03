@@ -30,8 +30,7 @@ Singleton {
                 { id: "kitty", label: "Kitty", command: "kitty" },
                 { id: "ghostty", label: "Ghostty", command: "ghostty" },
                 { id: "alacritty", label: "Alacritty", command: "alacritty" },
-                { id: "wezterm", label: "WezTerm", command: "wezterm" },
-                { id: "konsole", label: "Konsole", command: "konsole" }
+                { id: "wezterm", label: "WezTerm", command: "wezterm" }
             ]
         },
         {
@@ -54,10 +53,9 @@ Singleton {
             id: "manageUser",
             label: Translation.tr("Manage my account"),
             description: Translation.tr("Used by the profile menu and start menu account shortcuts."),
-            defaultCommand: "kcmshell6 kcm_users",
-            placeholder: "kcmshell6 kcm_users",
+            defaultCommand: "",
+            placeholder: "",
             presets: [
-                { id: "kcm-users", label: "KDE Users", command: "kcmshell6 kcm_users" },
                 { id: "gnome-users", label: "GNOME Users", command: "gnome-control-center user-accounts" },
                 { id: "mate-users", label: "MATE Users", command: "mate-user-admin" }
             ]
@@ -71,8 +69,7 @@ Singleton {
             presets: [
                 { id: "nm-editor", label: "NetworkManager GUI", command: "nm-connection-editor" },
                 { id: "nmtui-kitty", label: "nmtui in Kitty", command: "kitty -1 nmtui" },
-                { id: "nmtui-foot", label: "nmtui in Foot", command: "foot -e nmtui" },
-                { id: "kcm-network", label: "KDE Network", command: "kcmshell6 kcm_networkmanagement" }
+                { id: "nmtui-foot", label: "nmtui in Foot", command: "foot -e nmtui" }
             ]
         },
         {
@@ -80,10 +77,9 @@ Singleton {
             label: Translation.tr("Network settings (GUI)"),
             description: Translation.tr("Used by Ethernet-oriented settings shortcuts."),
             defaultCommand: "nm-connection-editor",
-            placeholder: "kcmshell6 kcm_networkmanagement",
+            placeholder: "nm-connection-editor",
             presets: [
                 { id: "nm-editor", label: "NetworkManager GUI", command: "nm-connection-editor" },
-                { id: "kcm-network", label: "KDE Network", command: "kcmshell6 kcm_networkmanagement" },
                 { id: "gnome-network", label: "GNOME Network", command: "gnome-control-center network" }
             ]
         },
@@ -92,10 +88,9 @@ Singleton {
             label: Translation.tr("Bluetooth settings"),
             description: Translation.tr("Used by Bluetooth toggles, dialogs, and action center shortcuts."),
             defaultCommand: "blueman-manager",
-            placeholder: "kcmshell6 kcm_bluetooth",
+            placeholder: "blueman-manager",
             presets: [
                 { id: "blueman", label: "Blueman", command: "blueman-manager" },
-                { id: "kcm-bluetooth", label: "KDE Bluetooth", command: "kcmshell6 kcm_bluetooth" },
                 { id: "gnome-bluetooth", label: "GNOME Bluetooth", command: "gnome-control-center bluetooth" }
             ]
         },
@@ -120,7 +115,6 @@ Singleton {
             presets: [
                 { id: "missioncenter", label: "Mission Center", command: "missioncenter" },
                 { id: "resources", label: "GNOME Resources", command: "resources" },
-                { id: "plasma-monitor", label: "KSysGuard", command: "plasma-systemmonitor" },
                 { id: "btop", label: "btop", command: "kitty -e btop" }
             ]
         }
@@ -233,7 +227,6 @@ Singleton {
         // Details button. Probe and fall back through known tools.
         const fallbacks = [
             "nm-connection-editor",
-            "kcmshell6 kcm_networkmanagement",
             "gnome-control-center network",
             "kitty -1 nmtui",
             "foot -e nmtui"

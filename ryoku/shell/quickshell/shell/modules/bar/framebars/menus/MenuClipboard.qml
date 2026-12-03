@@ -7,7 +7,7 @@ import "../../../../components"
 import Ryoku.Ui.Singletons
 
 // Clipboard history panel (contract 07 sec 2.2/4.2): a "Clipboard History"
-// header with a "Clear all" action, an "Empty" placeholder when there is no
+// header with a "Clear unstarred" action, an "Empty" placeholder when there is no
 // history, then the entries newest first. Each entry is a bordered surface tile
 // titled "#{id}" that renders by kind -- a two-line text preview, a framed
 // thumbnail for images, or "{mime}  ({size})" for anything else -- with a trash
@@ -64,7 +64,7 @@ Item {
                 id: clearBtn
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("Clear all")
+                text: I18n.tr("Clear unstarred")
                 color: clearHov.hovered ? Theme.primary : Theme.onSurfaceVariant
                 font.family: Theme.fontPrimary
                 font.pixelSize: Theme.fontSm

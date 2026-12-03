@@ -122,7 +122,7 @@ Singleton {
         // Ignored apps
         const ignoredRegexStrings = Config.options?.dock?.ignoredAppRegexes ?? [];
         const systemIgnored = [
-            "^$", "^portal$", "^x-run-dialog$", "^kdialog$",
+            "^$", "^portal$", "^x-run-dialog$",
             "^xembedsniproxy$",
             "^org.freedesktop.impl.portal.*"
         ];

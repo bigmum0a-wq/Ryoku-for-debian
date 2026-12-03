@@ -308,7 +308,7 @@ func TestChannelUpdateFastForwards(t *testing.T) {
 
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("RYOKU_CHANNEL", "main")
-	t.Setenv("XDG_RUNTIME_DIR", root) // contain publishRun's state file
+	setPrivateRuntime(t) // contain publishRun's state file
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 
 	if err := channelUpdate(); err != nil {
@@ -351,7 +351,7 @@ func TestChannelUpdateDeploysWithoutFastForwardOffChannel(t *testing.T) {
 
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("RYOKU_CHANNEL", "main")
-	t.Setenv("XDG_RUNTIME_DIR", root)
+	setPrivateRuntime(t)
 
 	// The git path still redeploys, but a diverged feature branch keeps its
 	// commits: branch management stays with the maintainer.
@@ -388,7 +388,7 @@ func TestChannelUpdateDeploysWithoutFastForwardWhenDirty(t *testing.T) {
 
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("RYOKU_CHANNEL", "main")
-	t.Setenv("XDG_RUNTIME_DIR", root)
+	setPrivateRuntime(t)
 
 	// A dirty tree must not be fast-forwarded (it would clobber work in progress),
 	// but the redeploy still runs.
@@ -428,7 +428,7 @@ func TestChannelUpdateReconcilesDivergence(t *testing.T) {
 	t.Setenv("RYOKU_REPO", work)
 	t.Setenv("RYOKU_CHANNEL", "main")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // isolate TrackedChannel from the host's environment.d
-	t.Setenv("XDG_RUNTIME_DIR", root)
+	setPrivateRuntime(t)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 
 	if err := channelUpdate(); err != nil {
@@ -481,7 +481,7 @@ func gatedDeployFixture(t *testing.T, gate func(checked, unchecked string) http.
 	t.Setenv("RYOKU_CHANNEL", "unstable-dev")
 	t.Setenv("RYOKU_RELEASE_BASE", server.URL)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // isolate TrackedChannel from the host's environment.d
-	t.Setenv("XDG_RUNTIME_DIR", root)
+	setPrivateRuntime(t)
 	t.Setenv("XDG_STATE_HOME", state)
 	force, wait := updateForce, updateWait
 	updateForce, updateWait = false, false

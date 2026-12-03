@@ -37,8 +37,8 @@ type pluginDef struct {
 
 var bundledPlugins = []pluginDef{
 	{
-		ID: "hyprbars", Name: "Title bars",
-		Desc: "A bar with the window's title and close/maximise buttons above every window.",
+		ID: "hyprbars", Name: "Window buttons",
+		Desc: "Ryoku's close, stash and resize controls, managed through Hyprbars.",
 		Repo: "https://github.com/hyprwm/hyprland-plugins", Plugin: "hyprbars",
 		Package: "ryoku-hypr-plugins",
 		Docs:    "https://github.com/hyprwm/hyprland-plugins/tree/main/hyprbars",
@@ -685,7 +685,7 @@ type pluginRoster struct {
 func pluginEnabled(o Overrides, id string) bool {
 	switch id {
 	case "hyprbars":
-		return o.Plugins.Hyprbars.Enabled
+		return false // managed by ryoku-hyprbars-init, not the generic plugin store
 	case "hyprglass":
 		return o.Plugins.Hyprglass.Enabled
 	case "imgborders":

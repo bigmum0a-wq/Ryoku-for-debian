@@ -4,8 +4,18 @@
 # With --stream N it keeps running and prints a line every N seconds. The loop
 # does not fork: /proc and /sys are read with builtins and df runs once a minute.
 
-CACHE_DIR="${QS_RUN_SYSDATA:-${XDG_RUNTIME_DIR:-/tmp}/qs_sysdata}"
-[ -d "$CACHE_DIR" ] || mkdir -p "$CACHE_DIR" 2>/dev/null
+runtime_dir="${XDG_RUNTIME_DIR:-}"
+[[ -n "$runtime_dir" && "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" && -O "$runtime_dir" ]] || {
+    echo "A private session runtime directory is required for system usage cache data." >&2
+    exit 1
+}
+runtime_mode="$(stat -c '%a' -- "$runtime_dir")" || exit 1
+[[ "$runtime_mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$runtime_mode & 077) == 0 )) || {
+    echo "The session runtime directory is accessible by other users; refusing to store cache data there." >&2
+    exit 1
+}
+CACHE_DIR="${QS_RUN_SYSDATA:-$runtime_dir/qs_sysdata}"
+(umask 077; mkdir -p "$CACHE_DIR") 2>/dev/null
 
 PREV_STAT_FILE="$CACHE_DIR/prev_stat"
 TEMP_FILE="$CACHE_DIR/temp"

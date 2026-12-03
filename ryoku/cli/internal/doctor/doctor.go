@@ -1220,11 +1220,10 @@ func reconcilePacmanLock(checkOnly bool) recResult {
 var runOwnerLive = updater.RunOwnerLive
 
 func reconcileStaleUpdateRun(checkOnly bool) recResult {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
+	path, err := host.PrivateRuntimePath("ryoku-update.json")
+	if err != nil {
+		return okRes(i18n.T("cannot inspect update run-state without XDG_RUNTIME_DIR"))
 	}
-	path := filepath.Join(dir, "ryoku-update.json")
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return okRes(i18n.T("no update run-state"))
@@ -2169,7 +2168,8 @@ func jsonValuesEqual(left, right json.RawMessage) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// Stage's schema writes these back on every save; they were never user pins
+// Stage wrote these defaults back on every save; preserve historical IDs here
+// so a migration never resurrects a retired default as a user pin.
 var stageDefaultDockPins = []string{"org.kde.dolphin", "kitty"}
 
 func migrateStageDockStore(raw []byte) ([]byte, []string, map[string]json.RawMessage, bool, error) {
@@ -2192,15 +2192,17 @@ func migrateStageDockStore(raw []byte) ([]byte, []string, map[string]json.RawMes
 	}
 	var pins []string
 	if oldPins, ok := dock["pinnedApps"]; ok {
-		if found := appendDockPins(nil, oldPins); !slices.Equal(found, stageDefaultDockPins) {
-			pins = found
-			delete(dock, "pinnedApps")
-			top["dock"], err = encodeObject(dock)
-			if err != nil {
-				return nil, nil, nil, false, err
+		for _, pin := range appendDockPins(nil, oldPins) {
+			if !slices.Contains(stageDefaultDockPins, pin) {
+				pins = append(pins, pin)
 			}
-			changed = true
 		}
+		delete(dock, "pinnedApps")
+		top["dock"], err = encodeObject(dock)
+		if err != nil {
+			return nil, nil, nil, false, err
+		}
+		changed = true
 	}
 
 	legacyShima := map[string]json.RawMessage{}
@@ -2979,7 +2981,6 @@ func migrateShellConfig(raw []byte) ([]byte, []string, error) {
 var portalFrontends = map[string][]string{
 	wm.ProviderHyprland: {"xdg-desktop-portal-hyprland"},
 	"gnome":             {"xdg-desktop-portal-gnome"},
-	"kde":               {"xdg-desktop-portal-kde"},
 	"wlr":               {"xdg-desktop-portal-wlr"},
 }
 
@@ -3028,7 +3029,7 @@ func reconcileSessionComponents(_ bool) recResult {
 	}
 	portalFix, portalPkgs := portalFrontendCheck()
 	checks := []sessionComponent{
-		{i18n.T("authentication agent"), doctorInstallAdvice("polkit-gnome"), []string{"hyprpolkitagent", "polkit-gnome", "polkit-kde-agent", "lxsession"}, nil},
+		{i18n.T("authentication agent"), doctorInstallAdvice("polkit-gnome"), []string{"hyprpolkitagent", "polkit-gnome", "lxsession"}, nil},
 	}
 	if len(portalPkgs) > 0 {
 		checks = append(checks, sessionComponent{
@@ -3219,7 +3220,7 @@ func reconcilePortalRouting(checkOnly bool) recResult {
 	}
 	// a hung foreign backend keeps its stall alive until it dies. best-effort
 	// and quiet: outside a session the next login picks the routing up anyway.
-	for _, service := range []string{"xdg-desktop-portal-gnome.service", "xdg-desktop-portal-kde.service",
+	for _, service := range []string{"xdg-desktop-portal-gnome.service",
 		"xdg-desktop-portal-wlr.service", "xdg-desktop-portal-lxqt.service"} {
 		_ = doctorService("--user", "stop", service)
 	}
@@ -4237,11 +4238,11 @@ func waitDaemonReachable(d time.Duration) bool {
 // shellSockPath is the shell daemon's control socket -- the one the keybinds and
 // quickshell components dial.
 func shellSockPath() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
+	path, err := host.PrivateRuntimePath("ryoku-shell.sock")
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(dir, "ryoku-shell.sock")
+	return path
 }
 
 // shellDaemonSignature asks the running daemon which compositor instance it was

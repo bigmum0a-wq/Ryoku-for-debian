@@ -44,11 +44,11 @@ func frameHas(t *testing.T, frame []byte, key string) bool {
 // sec 8.1 for a dark theme (Nord Dark) and a second theme (Tokyo Night). The
 // ordered name slice and the palette map must agree.
 func TestThemeCatalog(t *testing.T) {
-	if len(themePalettes) != 10 {
-		t.Fatalf("themePalettes has %d named palettes, want 10", len(themePalettes))
+	if len(themePalettes) != 11 {
+		t.Fatalf("themePalettes has %d named palettes, want 11", len(themePalettes))
 	}
-	if len(themeCatalogNames) != 10 {
-		t.Fatalf("themeCatalogNames has %d entries, want 10", len(themeCatalogNames))
+	if len(themeCatalogNames) != 11 {
+		t.Fatalf("themeCatalogNames has %d entries, want 11", len(themeCatalogNames))
 	}
 	for _, name := range themeCatalogNames {
 		if _, ok := themePalettes[name]; !ok {

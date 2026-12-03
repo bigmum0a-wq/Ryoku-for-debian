@@ -130,8 +130,10 @@ func daemonLive(sock string) bool {
 
 func runDaemon() error {
 	cfg := loadConfig()
-	sock := socketPath()
-	_ = os.MkdirAll(filepath.Dir(sock), 0o755)
+	sock, err := socketPath()
+	if err != nil {
+		return err
+	}
 	// A bare `ryogami` in a terminal must not steal the session daemon's
 	// socket: the interloper restores the saved wallpaper over the live one
 	// and dies with the terminal, leaving the picker with no daemon at all.
@@ -140,10 +142,19 @@ func runDaemon() error {
 	if daemonLive(sock) {
 		return fmt.Errorf("a daemon is already running on %s", sock)
 	}
-	_ = os.Remove(sock)
+	if err := removeStaleSocket(sock); err != nil {
+		return err
+	}
+	oldUmask := syscall.Umask(0o077)
 	ln, err := net.Listen("unix", sock)
+	syscall.Umask(oldUmask)
 	if err != nil {
 		return err
+	}
+	if err := os.Chmod(sock, 0o600); err != nil {
+		_ = ln.Close()
+		_ = os.Remove(sock)
+		return fmt.Errorf("secure daemon socket permissions: %w", err)
 	}
 	fmt.Fprintf(os.Stderr, "ryogami: listening on %s\n", sock)
 	writeWallPreviewPalette(nil)

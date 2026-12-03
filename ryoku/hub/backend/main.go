@@ -238,7 +238,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub starship list|get|set <layout>|palette <fixed|wallpaper>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub reload-cover import <path>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub reload-cover prune [<managed-path>]")
-	fmt.Fprintln(os.Stderr, "  ryoku-hub clipboard stats|prune")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub clipboard stats|prune|clear-all")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import scan <path|url>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import apply <decisions.json|->")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub import undo [<ts>]")

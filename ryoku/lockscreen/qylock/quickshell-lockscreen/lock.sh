@@ -6,7 +6,15 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The stable ryoku-qylock-lock launcher holds the shared generation lock before
 # this replaceable script is selected. This wrapper then owns only its
 # session-scoped launch guard for the full compositor-lock lifetime.
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+runtime_dir="${XDG_RUNTIME_DIR:-}"
+runtime_mode=""
+if [[ -n "$runtime_dir" && "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" && -O "$runtime_dir" ]]; then
+    runtime_mode="$(stat -c '%a' -- "$runtime_dir")" || runtime_mode=""
+fi
+if [[ ! "$runtime_mode" =~ ^[0-7]{3,4}$ ]] || (( (8#$runtime_mode & 077) != 0 )); then
+    echo "qylock: a private XDG_RUNTIME_DIR owned by this user is required" >&2
+    exit 1
+fi
 # Session lock acquisition is process-global, not just daemon-local. Take the
 # guard before touching the secure marker or any locker process so simultaneous
 # lid, idle, and manual requests cannot race two WlSessionLock clients.
@@ -16,6 +24,7 @@ if [[ ! $session_id =~ ^[A-Za-z0-9_.-]+$ ]]; then
     exit 1
 fi
 guard_file="$runtime_dir/qylock-${UID:-$(id -u)}.$session_id.lock"
+umask 077
 if ! exec 9>"$guard_file"; then
     echo "qylock: cannot open launch guard $guard_file" >&2
     exit 1

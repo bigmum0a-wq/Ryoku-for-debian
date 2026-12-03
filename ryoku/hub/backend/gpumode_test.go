@@ -115,3 +115,9 @@ func TestWouldStrandDisplay(t *testing.T) {
 		t.Error("host has its own display: passthrough is safe")
 	}
 }
+
+func TestPassthroughModeRequiresSecondGPU(t *testing.T) {
+	if reason := passthroughHardwareReason(Capability{Host: &GPU{}}); reason == "" {
+		t.Fatal("passthrough mode accepted a host with only one GPU")
+	}
+}

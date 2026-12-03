@@ -3,8 +3,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
-import stage.modules.common.functions
 import stage.services
 import ".."
 
@@ -44,25 +42,6 @@ Singleton {
         return Translation.tr("%1h %2m left").arg(hours).arg(remMins);
     }
 
-    // Monitor for the org.kde.JobViewServer session DBus process
-    Process {
-        id: monitorProc
-        running: Config.ready && !Config.options.bar.floatingNotch.disableProgress
-        command: ProcUtils.pdeath(["python3", Directories.dockDir + "/services/jobview_monitor.py"])
-        
-        stdout: SplitParser {
-            onRead: line => {
-                if (!line || line.length === 0) return;
-                try {
-                    let ev = JSON.parse(line);
-                    root.handleEvent(ev);
-                } catch(e) {
-                    console.warn("[ProgressService] Bad JSON:", e.message);
-                }
-            }
-        }
-    }
-
     // Monitor Notifications list for GTK/Nautilus progress hints
     Connections {
         target: Notifications
@@ -96,72 +75,6 @@ Singleton {
                 newJobs.push(job);
             }
             if (changed) {
-                root.jobs = newJobs;
-            }
-        }
-    }
-
-    function handleEvent(ev) {
-        if (ev.event === "update") {
-            let idx = -1;
-            for (let i = 0; i < root.jobs.length; i++) {
-                if (root.jobs[i].id === ev.id && root.jobs[i].source === "dbus") {
-                    idx = i;
-                    break;
-                }
-            }
-            let job = {
-                id: ev.id,
-                appName: ev.appName || "Dolphin",
-                appIcon: ev.appIcon || "system-file-manager",
-                percent: ev.percent !== undefined ? ev.percent : 0,
-                message: ev.message || "",
-                speed: ev.speed || 0,
-                processed: ev.processed || 0,
-                total: ev.total || 0,
-                unit: ev.unit || "",
-                state: ev.state || "running",
-                source: "dbus"
-            };
-
-            // Format speed & sizes
-            job.speedText = job.speed > 0 ? formatSpeed(job.speed) : "";
-            if (job.total > 0) {
-                job.progressText = formatBytes(job.processed) + " / " + formatBytes(job.total);
-                if (job.speed > 0 && job.total > job.processed) {
-                    let remainingBytes = job.total - job.processed;
-                    job.etaText = formatEta(remainingBytes / job.speed);
-                } else {
-                    job.etaText = "";
-                }
-            } else if (job.processed > 0) {
-                job.progressText = formatBytes(job.processed);
-                job.etaText = "";
-            } else {
-                job.progressText = "";
-                job.etaText = "";
-            }
-
-            let newJobs = root.jobs.slice();
-            if (idx !== -1) {
-                newJobs[idx] = job;
-            } else {
-                newJobs.push(job);
-            }
-            root.jobs = newJobs;
-        } else if (ev.event === "terminate" || ev.event === "clear") {
-            let idx = -1;
-            for (let i = 0; i < root.jobs.length; i++) {
-                if (root.jobs[i].id === ev.id && root.jobs[i].source === "dbus") {
-                    idx = i;
-                    break;
-                }
-            }
-            if (idx !== -1) {
-                let newJobs = root.jobs.slice();
-                newJobs[idx].percent = 100;
-                newJobs[idx].state = "completed";
-                newJobs[idx].completedTime = Date.now();
                 root.jobs = newJobs;
             }
         }

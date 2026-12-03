@@ -174,13 +174,13 @@ acquire_mutation_guard() {
     echo "install-qylock: flock is required for safe generation mutation" >&2
     return 1
   }
-  local runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp}}"
+  local runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}}"
   exec 6>"$runtime_dir/ryoku-qylock-mutation.lock"
   wait_flock 6 "$runtime_dir/ryoku-qylock-mutation.lock"
 }
 
 external_generation_guard_ready() {
-  local runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp}}"
+  local runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}}"
   [[ -r $runtime_dir/ryoku-qylock-generation-guard.ready ]] || return 1
   if command -v systemctl >/dev/null 2>&1; then
     systemctl --user is-active --quiet ryoku-qylock-generation-guard.service
@@ -250,7 +250,7 @@ acquire_generation_guard() {
     echo "install-qylock: flock is required for safe generation publication" >&2
     return 1
   }
-  runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp}}"
+  runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}}"
   exec 8>"$runtime_dir/ryoku-qylock-launch.lock"
   wait_flock 8 "$runtime_dir/ryoku-qylock-launch.lock"
   exec 7>"$runtime_dir/ryoku-qylock-generation.lock"

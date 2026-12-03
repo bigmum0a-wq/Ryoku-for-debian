@@ -1,6 +1,26 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Kitty imports no longer copy include directives into `user.conf`.** This
+  prevents recursive self-inclusion and duplicate theme/font warnings when a
+  terminal configuration is imported.
+- **Anti-flashbang captures are serialized and time-limited.** A slow or
+  unavailable output can no longer leave orphaned `grim` processes or trigger
+  a restart loop while windows change.
+- **The lock screen watches session activity without polling shells.** It now
+  listens directly to logind and probes only after a session-state signal,
+  avoiding shell pipelines and repeated half-second subprocesses.
+- **The desktop follows the XDG Desktop folder.** Visible files, directories,
+  and application launchers are discovered and kept in sync during the session.
+  Existing per-display positions survive rescans and file renames, and opening
+  a `.desktop` launcher now uses its native GIO application entry.
+- **Desktop visibility is independently configurable.** The Hub and Stage
+  editor share saved filters for files and folders, application shortcuts, and
+  desktop widgets. Hiding a category keeps its items and layout; adding to a
+  hidden category leaves it hidden and points to the setting that restores it.
+- **Application menus can request verified uninstalls.** Ryoku resolves a
+  launcher's installed source, previews the manager's removal plan, then asks
+  for confirmation. Unknown sources remain unavailable with an explanation.
 - **Shima's weather matches the launcher (#885).** Shima read wttr.in, whose
   reading can be degrees and an hour off; it now asks Open-Meteo like the
   launcher and keeps wttr.in only as the fallback.

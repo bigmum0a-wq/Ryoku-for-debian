@@ -8,7 +8,7 @@ import (
 func TestBuiltinWindowRulesCoverRyokuFloats(t *testing.T) {
 	wantKeys := []string{
 		"system_pavucontrol", "system_network", "system_bluetooth",
-		"system_polkit_kde", "system_portal_gtk", "system_polkit",
+		"system_portal_gtk", "system_polkit",
 		"picker_open_file", "picker_save_file", "picker_save_as",
 		"picker_choose_files", "picker_open_folder", "picture_in_picture",
 		"picture_in_picture_chromium", "ghosttype", "spotify_lower",

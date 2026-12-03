@@ -212,6 +212,28 @@ dialog above widgets without lifting the icon layer. Files, folders, and
 `http`, `https`, or `mailto` links can be dropped onto the desktop. The store is
 `$XDG_STATE_HOME/quickshell/states.json`, key `desktopShortcutsJson`.
 
+Visible entries in the XDG **Desktop** folder are also discovered automatically
+and kept in sync while the shell runs. Each item appears on one display and
+keeps its assigned display and position; new items start on the first connected
+display. Rescans preserve positions, including across file renames, and manually
+added shortcuts remain independent. Files and folders open through the system's
+default handler, while `.desktop` launchers run as their declared application.
+
+`background.desktopIcons.showFilesAndFolders`, `.showApplications`, and
+`.showDesktopWidgets` are independent persistent visibility filters shared by
+Ryoku Settings and the Stage editor. They filter only the rendered view: the
+shortcut inventory, widget state, and per-screen positions remain stored. New
+items in a hidden category trigger a notification that points to Ryoku Settings
+> Desktop > Items; they are not made visible automatically.
+
+Application context menus offer **Uninstall** only after Ryoku verifies the
+launcher against its installed source: a native package, Snap, Flatpak, or an
+AppImage managed by Ryoku Stash. The menu shows the manager's removal plan and
+requires a separate confirmation. If the source cannot be proven, it explains
+why uninstall is unavailable. Flatpak removal keeps related runtimes and app
+data; Ryoku Stash removes its managed payload and generated launchers while
+keeping the app's user data.
+
 ### Per-display widgets
 
 `widgets.json` keeps its existing top-level widget keys as the fallback and

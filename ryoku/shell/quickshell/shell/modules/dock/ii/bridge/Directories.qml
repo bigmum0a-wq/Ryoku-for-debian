@@ -44,7 +44,8 @@ Singleton {
     readonly property string appStats: state + "/ryoku/app_stats"
     readonly property string sportsCachePath: state + "/ryoku/sports.json"
     readonly property string coverArt: cache + "/ryoku/media/coverart"
-    readonly property string screenshotTemp: `/tmp/quickshell-${root.username}/media/screenshot`
+    readonly property string screenshotTemp: Quickshell.env("XDG_RUNTIME_DIR")
+        ? `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell/media/screenshot` : ""
     readonly property string localSendDownloadPath: downloads + "/localsend"
 
     // Paths still read by the copied shared pages and notes services.

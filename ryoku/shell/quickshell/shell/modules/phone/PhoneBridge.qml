@@ -10,7 +10,7 @@ import shell.services
 Item {
     id: root
 
-    readonly property string runtimeDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku/phone"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku/phone" : ""
     readonly property bool enabled: Config.phone?.enabled ?? false
     property bool installed: false
     property bool configured: false
@@ -339,7 +339,7 @@ Item {
 
     Socket {
         id: settingsSocket
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
         property string queued: ""
         function flushQueued(): void {
             if (!queued) return

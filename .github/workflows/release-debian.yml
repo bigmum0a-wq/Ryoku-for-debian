@@ -7,115 +7,341 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-release:
+  shellcheck:
+    name: ShellCheck all tracked scripts
+    uses: ./.github/workflows/shellcheck.yml
+    with:
+      scope: all
+    permissions:
+      contents: read
+
+  codeql:
+    name: CodeQL security analysis
+    uses: ./.github/workflows/codeql.yml
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+  trivy:
+    name: Trivy security scan
+    uses: ./.github/workflows/trivy.yml
+    permissions:
+      contents: read
+      security-events: write
+
+  build-debian:
+    needs: [shellcheck, codeql, trivy]
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    container: debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    permissions:
+      contents: read
+    outputs:
+      pkgver: ${{ steps.ver.outputs.pkgver }}
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
-      - name: Install git for checkout metadata
+      - name: Install checkout prerequisites
         run: |
           apt-get update
-          apt-get install -y git ca-certificates
+          apt-get install -y ca-certificates git dpkg-dev
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Determine version
         id: ver
         shell: bash
         run: |
-          SOURCE_PKGVER="$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' debian/changelog)"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          set -euo pipefail
+          SOURCE_PKGVER="$(dpkg-parsechangelog -S Version)"
+          [[ -n "$SOURCE_PKGVER" ]] || { echo "Could not read package version" >&2; exit 1; }
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="v${SOURCE_PKGVER}"
             PKGVER="$SOURCE_PKGVER"
-            TAG="v${PKGVER}"
           else
             TAG="${GITHUB_REF_NAME}"
             RAW="${TAG#v}"
-            if [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)+$ ]]; then
+            if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)*$'; then
+              echo "Release tags must use vMAJOR.MINOR.PATCH[-REVISION...]" >&2
+              exit 1
+            fi
+            if printf '%s\n' "$RAW" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)+$'; then
               PKGVER="$RAW"
-            elif [ "${SOURCE_PKGVER%%-*}" = "$RAW" ]; then
+            elif [[ "${SOURCE_PKGVER%%-*}" == "$RAW" ]]; then
               PKGVER="$SOURCE_PKGVER"
             else
-              PKGVER="${RAW}-1"
+              echo "Tag $TAG does not match debian/changelog version $SOURCE_PKGVER" >&2
+              exit 1
             fi
           fi
           echo "pkgver=$PKGVER" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: 'ryoku/shell/ipc/go.mod'
+          go-version-file: ryoku/shell/ipc/go.mod
 
-      - name: Install build dependencies
+      - name: Install Debian build dependencies
         run: |
           apt-get update
           apt-get install -y \
-            dpkg-dev apt-utils gnupg build-essential \
-            libwayland-bin \
-            pkg-config wayland-protocols libwayland-dev \
-            libavformat-dev libavcodec-dev libavutil-dev libswscale-dev
+            dpkg-dev apt-utils gnupg build-essential cmake ninja-build pkg-config \
+            libwayland-bin wayland-protocols libwayland-dev \
+            libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
+            qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-quick3d-dev qt6-shadertools-dev \
+            qt6-multimedia-dev libvulkan-dev
 
-      - name: Import GPG signing key (if configured)
+      - name: Build unsigned repository staging artifact
         env:
-          GPG_KEY: ${{ secrets.RYOKU_GPG_PRIVATE_KEY }}
+          PKGVER: ${{ steps.ver.outputs.pkgver }}
         run: |
-          if [ -n "$GPG_KEY" ]; then
-            printf '%s\n' "$GPG_KEY" | gpg --batch --import
-            echo "RYOKU_GPG_KEY=packaging@ryoku.dev" >> "$GITHUB_ENV"
-          else
-            echo "::notice::RYOKU_GPG_PRIVATE_KEY not set; building unsigned release"
+          set -euo pipefail
+          umask 0022
+          RYOKU_SKIP_APT_SIGNING=1 RYOKU_PKGVER="$PKGVER" \
+            bash debian/packages/repo/build-deb-repo.sh
+          mkdir -p stage
+          cp -a debian/packages/repo/out stage/apt
+          cp debian/packages/repo/install-online.sh stage/install-online.sh
+          cp debian/packages/repo/pages-index.html stage/pages-index.html
+
+      - name: Upload unsigned build output for isolated signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ryoku-debian-build-${{ steps.ver.outputs.pkgver }}
+          path: stage/
+          if-no-files-found: error
+          retention-days: 2
+
+  sign-release:
+    runs-on: ubuntu-24.04
+    needs: build-debian
+    environment:
+      name: debian-release-signing
+    permissions:
+      contents: read
+    steps:
+      - name: Download unsigned build output
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ryoku-debian-build-${{ needs.build-debian.outputs.pkgver }}
+          path: stage
+
+      - name: Sign repository and prepare release assets
+        env:
+          RYOKU_GPG_PRIVATE_KEY: ${{ secrets.RYOKU_GPG_PRIVATE_KEY }}
+          RYOKU_GPG_PASSPHRASE: ${{ secrets.RYOKU_GPG_PASSPHRASE }}
+          PKGVER: ${{ needs.build-debian.outputs.pkgver }}
+          TAG: ${{ needs.build-debian.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED_FPR="B52B1647EDDCDD6B8801697B13CE090A4EE44ADB"
+          [[ -n "${RYOKU_GPG_PRIVATE_KEY:-}" ]] || {
+            echo "The protected debian-release-signing environment has no RYOKU_GPG_PRIVATE_KEY secret." >&2
+            exit 1
+          }
+          [[ -d stage/apt/dists/trixie && -d stage/apt/pool/main/r/ryoku ]] || {
+            echo "The unsigned build artifact is incomplete." >&2
+            exit 1
+          }
+          if find stage -type l -print -quit | grep -q .; then
+            echo "Signing input contains a symlink; refusing to sign it." >&2
+            exit 1
           fi
 
-      - name: Build .deb packages & signed APT repository
-        run: |
-          umask 0022
-          RYOKU_PKGVER="${{ steps.ver.outputs.pkgver }}" \
-            bash debian/packages/repo/build-deb-repo.sh
+          export GNUPGHOME="$RUNNER_TEMP/ryoku-signing-gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          printf '%s' "$RYOKU_GPG_PRIVATE_KEY" | gpg --batch --import
+          SECRET_FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          PUBLIC_FPR="$(gpg --batch --with-colons --show-keys stage/apt/ryoku-debian-release.pub.asc | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          [[ "$SECRET_FPR" == "$EXPECTED_FPR" && "$PUBLIC_FPR" == "$EXPECTED_FPR" ]] || {
+            echo "Signing key fingerprint does not match the pinned Debian release key." >&2
+            exit 1
+          }
 
-      - name: Package release tarball & checksums
-        run: |
-          mkdir -p dist
-          TAR_VER="${{ steps.ver.outputs.tag }}"
-          TAR_VER="${TAR_VER#v}"
-          tar -czf "dist/ryoku-deb-repo-${TAR_VER}.tar.gz" \
-            -C debian/packages/repo out
-          cp debian/packages/repo/out/pool/main/r/ryoku/*.deb dist/
-          cp debian/packages/repo/out/pool/main/r/ryoku/SHA256SUMS dist/ || true
-          cp debian/packages/repo/out/pool/main/r/ryoku/SHA256SUMS.asc dist/ || true
-          cp keys/ryoku-debian-release.pub.asc dist/ || true
-          cp debian/packages/repo/install-online.sh dist/ || true
+          GPG_OPTS=(--batch --yes --local-user "$EXPECTED_FPR")
+          if [[ -n "${RYOKU_GPG_PASSPHRASE:-}" ]]; then
+            PASSFILE="$RUNNER_TEMP/ryoku-signing-passphrase"
+            (umask 077; printf '%s' "$RYOKU_GPG_PASSPHRASE" > "$PASSFILE")
+            GPG_OPTS+=(--pinentry-mode loopback --passphrase-file "$PASSFILE")
+          fi
+          sign() { gpg "${GPG_OPTS[@]}" "$@"; }
 
-      - name: Stage GitHub Pages APT repository
-        run: |
+          APT="stage/apt"
+          RELEASE="$APT/dists/trixie/Release"
+          POOL="$APT/pool/main/r/ryoku"
+          sign --detach-sign --output "$APT/dists/trixie/Release.gpg" "$RELEASE"
+          sign --clearsign --output "$APT/dists/trixie/InRelease" "$RELEASE"
+          (
+            cd "$POOL"
+            sha256sum -- *.deb > SHA256SUMS
+            sign --clearsign --output SHA256SUMS.asc SHA256SUMS
+          )
+
+          KEYRING="$APT/ryoku-archive-keyring.gpg"
+          # Rebuild the trusted keyring from the public key whose fingerprint
+          # was checked above. Do not trust a binary keyring carried by the
+          # unsigned build artifact.
+          gpg --batch --yes --dearmor --output "$KEYRING" "$APT/ryoku-debian-release.pub.asc"
+          chmod 0644 "$KEYRING"
+          KEYRING_FPR="$(gpg --batch --with-colons --show-keys "$KEYRING" | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          [[ "$KEYRING_FPR" == "$EXPECTED_FPR" ]] || {
+            echo "Generated APT keyring fingerprint does not match the pinned Debian release key." >&2
+            exit 1
+          }
+          KEYRING_PACKAGE="$POOL/ryoku-archive-keyring_${PKGVER}_all.deb"
+          [[ -f "$KEYRING_PACKAGE" ]] || {
+            echo "The ryoku-archive-keyring package is missing from the build artifact." >&2
+            exit 1
+          }
+          PACKAGE_ROOT="$RUNNER_TEMP/ryoku-keyring-package"
+          mkdir -p "$PACKAGE_ROOT"
+          dpkg-deb -x "$KEYRING_PACKAGE" "$PACKAGE_ROOT"
+          PACKAGE_KEYRING="$PACKAGE_ROOT/usr/share/keyrings/ryoku-archive-keyring.gpg"
+          PACKAGE_KEY_INFO="$(gpg --batch --with-colons --show-keys "$PACKAGE_KEYRING" | awk -F: '$1 == "pub" { keys++ } $1 == "fpr" && fpr == "" { fpr = toupper($10) } END { printf "%d %s", keys, fpr }')"
+          [[ "$PACKAGE_KEY_INFO" == "1 $EXPECTED_FPR" ]] || {
+            echo "The keyring package does not contain exactly the pinned Debian release key." >&2
+            exit 1
+          }
+          PACKAGE_SOURCES="$PACKAGE_ROOT/etc/apt/sources.list.d/ryoku.sources"
+          grep -Fxq "URIs: https://bigmum0a-wq.github.io/Ryoku-for-debian/apt" "$PACKAGE_SOURCES"
+          grep -Fxq "Suites: trixie" "$PACKAGE_SOURCES"
+          grep -Fxq "Components: main" "$PACKAGE_SOURCES"
+          grep -Fxq "Signed-By: /usr/share/keyrings/ryoku-archive-keyring.gpg" "$PACKAGE_SOURCES"
+          gpgv --keyring "$KEYRING" "$APT/dists/trixie/Release.gpg" "$RELEASE"
+          gpgv --keyring "$KEYRING" "$APT/dists/trixie/InRelease"
+          gpgv --keyring "$KEYRING" "$POOL/SHA256SUMS.asc"
+
+          DIST="dist"
+          mkdir -p "$DIST"
+          cp "$POOL"/*.deb "$DIST/"
+          cp "$POOL/SHA256SUMS" "$POOL/SHA256SUMS.asc" "$DIST/"
+          cp "$APT/ryoku-debian-release.pub.asc" "$APT/ryoku-archive-keyring.gpg" "$DIST/"
+          sed -e "s/@RYOKU_RELEASE_VERSION@/$PKGVER/g" \
+              -e "s/@RYOKU_RELEASE_TAG@/$TAG/g" \
+              stage/install-online.sh > "$DIST/install-online.sh"
+          sign --armor --detach-sign --output "$DIST/install-online.sh.asc" "$DIST/install-online.sh"
+
+          (cd "$DIST"; sha256sum -- ryoku-*.deb > "ryoku-packages-${PKGVER}.sha256")
+          sign --armor --detach-sign \
+            --output "$DIST/ryoku-packages-${PKGVER}.sha256.asc" \
+            "$DIST/ryoku-packages-${PKGVER}.sha256"
+          gpgv --keyring "$KEYRING" \
+            "$DIST/ryoku-packages-${PKGVER}.sha256.asc" \
+            "$DIST/ryoku-packages-${PKGVER}.sha256"
+
+          mkdir -p archive-root
+          cp -a "$APT" archive-root/out
+          TAR="ryoku-deb-repo-${PKGVER}.tar.gz"
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+            -cf - -C archive-root out | gzip -n > "$DIST/$TAR"
+          split -b 20M -d -a 2 "$DIST/$TAR" "$DIST/${TAR}.part-"
+          (
+            cd "$DIST"
+            printf '%s\n' "${TAR}.part-"* > parts.manifest
+            sha256sum -- parts.manifest "${TAR}.part-"* "$TAR" > "ryoku-deb-repo-${PKGVER}.sha256"
+          )
+          sign --armor --detach-sign \
+            --output "$DIST/ryoku-deb-repo-${PKGVER}.sha256.asc" \
+            "$DIST/ryoku-deb-repo-${PKGVER}.sha256"
+
           mkdir -p gh-pages-stage/apt
-          cp -r debian/packages/repo/out/* gh-pages-stage/apt/
-          cp keys/ryoku-debian-release.pub.asc gh-pages-stage/ryoku-debian-release.pub.asc
-          cp debian/packages/repo/pages-index.html gh-pages-stage/index.html
+          cp -a "$APT/." gh-pages-stage/apt/
+          cp stage/pages-index.html gh-pages-stage/index.html
+          cp "$APT/ryoku-debian-release.pub.asc" gh-pages-stage/
           touch gh-pages-stage/.nojekyll
 
-      - name: Deploy APT repository to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Upload signed APT site
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./gh-pages-stage
-          publish_branch: gh-pages
-          commit_message: "apt: publish ${{ steps.ver.outputs.tag }}"
+          name: ryoku-debian-apt-site
+          path: gh-pages-stage/
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Upload signed release assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ryoku-debian-release-assets
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+
+  deploy-apt:
+    runs-on: ubuntu-24.04
+    needs: [build-debian, sign-release]
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APT site
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ryoku-debian-apt-site
+          path: gh-pages-stage
+
+      - name: Checkout repository for GitHub Pages publishing
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: repo
+          persist-credentials: true
+
+      - name: Deploy signed APT repository to GitHub Pages
+        env:
+          TAG: ${{ needs.build-debian.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote_head="$(git ls-remote origin refs/heads/gh-pages)"
+          if [[ -n "$remote_head" ]]; then
+            git fetch --depth=1 origin gh-pages
+            git checkout --force -B gh-pages FETCH_HEAD
+          else
+            git checkout --orphan gh-pages
+          fi
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -a ../gh-pages-stage/. .
+          git add --all
+          if git diff --cached --quiet; then
+            echo "GitHub Pages already has this APT repository."
+            exit 0
+          fi
+          git commit -m "apt: publish ${TAG}"
+          git push origin HEAD:gh-pages
+
+  publish-release:
+    runs-on: ubuntu-24.04
+    needs: [build-debian, sign-release, deploy-apt]
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ryoku-debian-release-assets
+          path: dist
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: Ryoku Desktop Debian ${{ steps.ver.outputs.tag }}
+          tag_name: ${{ needs.build-debian.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Ryoku Desktop Debian ${{ needs.build-debian.outputs.tag }}
           body: |
-            Ryoku Desktop for Debian (${{ steps.ver.outputs.tag }}).
+            Ryoku Desktop for Debian (${{ needs.build-debian.outputs.tag }}).
 
             ### Included
-            - 9 `.deb` packages (`ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell`, `ryoku-cli`, `ryoku-palette-bridge`, `ryoku-blobs`, `ryoku-archive-keyring`, `ryoku-starship`, `ryoku-matugen`)
-            - `ryoku-deb-repo-*.tar.gz` (full GPG-signed APT repository)
-            - `SHA256SUMS`, `SHA256SUMS.asc`, and `ryoku-debian-release.pub.asc` (Ed25519 signing key)
-            - `install-online.sh`
-          files: |
-            dist/*
+            - Signed Debian packages and APT repository metadata
+            - `ryoku-deb-repo-*.tar.gz` and signed split-file checksums
+            - Signed package manifest, pinned Debian release key, and signed installer
+
+            Save `install-online.sh` beside `install-online.sh.asc` and run it from that file. It checks its own signature and content before installing verified packages; do not pipe it directly into a shell.
+          files: dist/*
+          fail_on_unmatched_files: true
+          overwrite_files: true

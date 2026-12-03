@@ -8,7 +8,7 @@ import Ryoku.Ui.Singletons
 Item {
     id: client
 
-    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku/phone"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku/phone" : ""
     property var state: client.emptyState()
     property var contacts: []
     property var apps: []

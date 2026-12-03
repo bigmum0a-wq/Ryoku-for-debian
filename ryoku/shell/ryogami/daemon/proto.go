@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // The wire mirrors the Rust daemon this Go port replaces, which itself mirrored
@@ -85,10 +87,48 @@ func strsParam(p map[string]interface{}, key string) []string {
 	return out
 }
 
-func socketPath() string {
+func socketPath() (string, error) {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
-		dir = "/tmp"
+		return "", fmt.Errorf("XDG_RUNTIME_DIR is not set; refusing an insecure socket location")
 	}
-	return filepath.Join(dir, "ryogami.sock")
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be an absolute, normalized path")
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("inspect XDG_RUNTIME_DIR: %w", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be a real directory")
+	}
+	if info.Mode().Perm() != 0o700 {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must have mode 0700")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) != os.Geteuid() {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be owned by the current user")
+	}
+	return filepath.Join(dir, "ryogami.sock"), nil
+}
+
+func removeStaleSocket(path string) error {
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect existing daemon socket: %w", err)
+	}
+	if info.Mode()&os.ModeSocket == 0 {
+		return fmt.Errorf("refusing to replace non-socket path %s", path)
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) != os.Geteuid() {
+		return fmt.Errorf("refusing to replace a socket not owned by the current user")
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("remove stale daemon socket: %w", err)
+	}
+	return nil
 }

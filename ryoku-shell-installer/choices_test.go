@@ -143,7 +143,7 @@ func TestChoiceValidationAndEnvironmentDefaults(t *testing.T) {
 			t.Errorf("validateFileManager(%q): %v", fileManager, err)
 		}
 	}
-	if err := validateFileManager("pcmanfm"); err == nil || !strings.Contains(err.Error(), "nautilus, dolphin, thunar") {
+	if err := validateFileManager("pcmanfm"); err == nil || !strings.Contains(err.Error(), "nautilus, thunar") {
 		t.Fatalf("invalid file manager error = %v", err)
 	}
 
@@ -331,7 +331,7 @@ func TestDefaultRiceMarkerOnlyForFreshAccount(t *testing.T) {
 
 func TestDefaultPlanPreselectsInstalledFileManager(t *testing.T) {
 	edition := sourceEditionChoices("Arch")
-	for _, current := range []string{"nautilus", "dolphin", "thunar"} {
+	for _, current := range []string{"nautilus", "thunar"} {
 		p := defaultPlanForEdition(&facts{fileManager: current}, edition)
 		if p.fileManager != current {
 			t.Errorf("installed file manager %q selected %q", current, p.fileManager)
@@ -397,17 +397,17 @@ func TestComponentsOfferedPerEdition(t *testing.T) {
 func TestDropsDeselectedComponentsAndLosingFileManagers(t *testing.T) {
 	edition := sourceEditionChoices("Arch")
 	p := defaultPlanForEdition(&facts{}, edition)
-	p.fileManager = "dolphin"
+	p.fileManager = "thunar"
 	p.setComponent("ryotunes", false)
 	p.setComponent("ryomanager", false)
 	p.setComponent("rashin", false)
 	drops := packageSet(choiceDropPackages(p))
-	for _, pkg := range []string{"nautilus", "nautilus-python", "thunar", "ryotunes", "ryomanager", "ryoku-rashin"} {
+	for _, pkg := range []string{"nautilus", "nautilus-python", "ryotunes", "ryomanager", "ryoku-rashin"} {
 		if !drops[pkg] {
 			t.Errorf("missing drop %s", pkg)
 		}
 	}
-	if drops["dolphin"] {
+	if drops["thunar"] {
 		t.Fatal("chosen file manager was dropped")
 	}
 }
@@ -456,7 +456,7 @@ func TestHiddenDesktopEntryWriteAndSafeRemoval(t *testing.T) {
 func TestPlanOverridesValidateAndApplyComponents(t *testing.T) {
 	edition := sourceEditionChoices("Arch")
 	overrides := planOverrides{
-		browser: "firefox", shell: "fish", fileManager: "dolphin",
+		browser: "firefox", shell: "fish", fileManager: "thunar",
 		rashin: false, cachyosLayer: true, without: []string{"ryotunes", "ryoport"},
 	}
 	if err := validateEditionFlags(overrides, edition); err != nil {
@@ -464,7 +464,7 @@ func TestPlanOverridesValidateAndApplyComponents(t *testing.T) {
 	}
 	p := defaultPlanForEdition(&facts{}, edition)
 	applyPlanOverrides(p, overrides)
-	if p.fileManager != "dolphin" || p.componentOn("rashin") || p.componentOn("ryotunes") ||
+	if p.fileManager != "thunar" || p.componentOn("rashin") || p.componentOn("ryotunes") ||
 		p.componentOn("ryoport") || !p.componentOn("cachyos-layer") {
 		t.Fatalf("overrides were not applied: file manager=%s components=%v", p.fileManager, p.componentSelections())
 	}

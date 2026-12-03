@@ -78,9 +78,17 @@ func setGpuMode(mode string) error {
 	default:
 		return fmt.Errorf("mode must be hybrid|performance|passthrough")
 	}
-	report, _ := detectCapability()
-	if mode == "passthrough" && wouldStrandDisplay(report) {
-		return fmt.Errorf("passthrough needs the discrete GPU free, but it is driving your screen right now. Switch the laptop to Hybrid GPU mode in the BIOS/firmware setup (often labelled GPU Mode, MUX, or Hybrid/Optimus) and reboot first, so the built-in GPU drives the display")
+	report, probeErr := gpuCapabilityProbe()
+	if mode == "passthrough" {
+		if probeErr != nil {
+			return fmt.Errorf("could not check GPU passthrough hardware: %w", probeErr)
+		}
+		if reason := passthroughHardwareReason(report); reason != "" {
+			return fmt.Errorf("%s", reason)
+		}
+		if wouldStrandDisplay(report) {
+			return fmt.Errorf("passthrough needs the discrete GPU free, but it is driving your screen right now. Switch the laptop to Hybrid GPU mode in the BIOS/firmware setup (often labelled GPU Mode, MUX, or Hybrid/Optimus) and reboot first, so the built-in GPU drives the display")
+		}
 	}
 	if out, err := exec.Command(ryokuGpuBin(), "mode", mode).CombinedOutput(); err != nil {
 		return fmt.Errorf("ryoku-gpu mode %s: %v: %s", mode, err, strings.TrimSpace(string(out)))

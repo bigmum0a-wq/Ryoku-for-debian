@@ -68,6 +68,7 @@ func TestInhibitPreferenceAndAbsence(t *testing.T) {
 func TestSystemdTransientAllFlags(t *testing.T) {
 	runner := &fakeRunner{}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "systemd"})
+	app.cfg.RuntimeDir = privateTestRuntime(t)
 	args := []string{"start", "job", "--slice", "background.slice", "--prop", "Type=exec", "--prop", "TimeoutStopSec=5s", "--env", "A=B", "--", "echo", "ok"}
 	if code := app.Transient(args); code != ExitOK {
 		t.Fatal(code)
@@ -78,7 +79,7 @@ func TestSystemdTransientAllFlags(t *testing.T) {
 	}
 
 	runner.commands = nil
-	app.cfg.RuntimeDir = t.TempDir()
+	app.cfg.RuntimeDir = privateTestRuntime(t)
 	if code := app.Transient([]string{"start", "foreground", "--scope", "--prop", "P=V", "--", "sleep", "1"}); code != ExitOK {
 		t.Fatal(code)
 	}
@@ -95,7 +96,7 @@ func TestSystemdTransientAllFlags(t *testing.T) {
 }
 
 func TestRunitTransientLifecycle(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestRuntime(t)
 	runner := &fakeRunner{results: []Result{{PID: 42}, {PID: 43}}, alive: map[int]bool{42: true, 43: true}}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "runit"})
 	app.cfg.RuntimeDir = dir
@@ -123,7 +124,11 @@ func TestRunitTransientLifecycle(t *testing.T) {
 }
 
 func TestRunitSupervisedTransientLifecycle(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestRuntime(t)
+	runtimeDir := filepath.Join(dir, "run")
+	if err := os.Mkdir(runtimeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	serviceRoot := filepath.Join(dir, "service")
 	service := filepath.Join(serviceRoot, "job")
 	running := false
@@ -165,7 +170,7 @@ func TestRunitSupervisedTransientLifecycle(t *testing.T) {
 		}
 	}
 	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "runit"})
-	app.cfg.RuntimeDir = filepath.Join(dir, "run")
+	app.cfg.RuntimeDir = runtimeDir
 	app.cfg.UserServiceDir = serviceRoot
 	if code := app.Transient([]string{"start", "job", "--env", "QUOTE=a'b", "--", "worker", "x y"}); code != ExitOK {
 		t.Fatalf("start exit = %d", code)

@@ -50,7 +50,6 @@ Requires:       weston
 Requires:       xdg-desktop-portal-gtk
 Requires:       adw-gtk3-theme
 Requires:       papirus-icon-theme
-Requires:       kf6-syntax-highlighting
 Requires:       brightnessctl
 Requires:       playerctl
 Requires:       yt-dlp
@@ -120,7 +119,6 @@ Suggests:       yazi
 Suggests:       neovim
 Suggests:       nautilus
 Suggests:       nautilus-python
-Suggests:       dolphin
 Suggests:       thunar
 Suggests:       ryotunes
 Suggests:       ryomanager
@@ -133,8 +131,6 @@ Suggests:       gamescope
 Suggests:       gamemode
 Suggests:       mangohud
 Suggests:       chromium
-Suggests:       kdialog
-Suggests:       plasma-integration
 Suggests:       qemu-kvm
 Suggests:       libvirt
 Suggests:       edk2-ovmf

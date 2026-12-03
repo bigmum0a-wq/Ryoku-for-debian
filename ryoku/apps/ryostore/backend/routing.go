@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -57,7 +59,11 @@ func runOpen(args []string) error {
 	if len(args) != 1 || !storeSection(args[0]) {
 		return fmt.Errorf("open needs a valid section")
 	}
-	return openConfig("ryostore", "/tmp/ryostore.lock", args[0])
+	lock, err := privateRuntimeLockPath("ryostore.lock")
+	if err != nil {
+		return err
+	}
+	return openConfig("ryostore", lock, args[0])
 }
 
 func runSettings(args []string) error {
@@ -77,7 +83,30 @@ func runSettings(args []string) error {
 	if !ok {
 		return fmt.Errorf("unknown settings category %q", args[0])
 	}
-	return openConfig("hub", "/tmp/ryoku-hub.lock", section)
+	lock, err := privateRuntimeLockPath("ryoku-hub.lock")
+	if err != nil {
+		return err
+	}
+	return openConfig("hub", lock, section)
+}
+
+func privateRuntimeLockPath(name string) (string, error) {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+		return "", fmt.Errorf("invalid session lock name")
+	}
+	dir := os.Getenv("XDG_RUNTIME_DIR")
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", fmt.Errorf("a private XDG_RUNTIME_DIR is required to open %s", name)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("inspect XDG_RUNTIME_DIR: %w", err)
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 || !ok || int(stat.Uid) != os.Geteuid() {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be a real private directory owned by this user")
+	}
+	return filepath.Join(dir, name), nil
 }
 
 // openEditorSection opens the Stage Editor on one catalogue of the focused

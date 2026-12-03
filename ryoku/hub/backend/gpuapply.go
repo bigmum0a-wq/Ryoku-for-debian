@@ -223,6 +223,13 @@ var corePassthroughPkgs = []string{"qemu-desktop", "libvirt", "edk2-ovmf", "swtp
 var extraPassthroughPkgs = []string{"looking-glass", "looking-glass-module-dkms"}
 
 func passthroughAvailability() gpuPassthroughAvailability {
+	gpuCaps, err := gpuCapabilityProbe()
+	if err != nil {
+		return gpuPassthroughAvailability{Reason: "could not check GPU passthrough hardware: " + err.Error()}
+	}
+	if reason := passthroughHardwareReason(gpuCaps); reason != "" {
+		return gpuPassthroughAvailability{Reason: reason}
+	}
 	if unavailable, found := firstUnavailablePackage(corePassthroughPkgs, false); found {
 		return unavailable
 	}

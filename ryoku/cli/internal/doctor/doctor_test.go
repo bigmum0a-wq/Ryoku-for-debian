@@ -148,6 +148,9 @@ func TestGatherReportIncludesFindings(t *testing.T) {
 
 func TestShellDaemonReachable(t *testing.T) {
 	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	if shellDaemonReachable() {
 		t.Fatal("with no socket the daemon must read as unreachable")
@@ -224,6 +227,9 @@ func TestDaemonBinaryReplaced(t *testing.T) {
 // a restart, not passed as healthy -- the frozen-workspaces / dead-power bug.
 func TestReconcileShellDaemonStale(t *testing.T) {
 	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 
 	bin := t.TempDir()
@@ -2038,9 +2044,9 @@ func TestReconcileDockStoreNeverRepinsStageDefaults(t *testing.T) {
 		list, _ := dock["pinned"].([]any)
 		return list
 	}
-	stageDefaults := `{"dock":{"enable":false,"pinnedApps":["org.kde.dolphin","kitty"]}}`
+	stageDefaults := `{"dock":{"enable":false,"pinnedApps":["kitty"]}}`
 
-	t.Run("stage defaults on a box without dolphin", func(t *testing.T) {
+	t.Run("stage defaults without a KDE file manager", func(t *testing.T) {
 		write(shellPath, `{"dock":{"design":"ryoku"}}`)
 		write(stagePath, stageDefaults)
 		for run := range 2 {
@@ -2055,7 +2061,7 @@ func TestReconcileDockStoreNeverRepinsStageDefaults(t *testing.T) {
 
 	t.Run("an unpinned app stays unpinned", func(t *testing.T) {
 		write(shellPath, `{"dock":{"pinned":["kitty"],"pinnedConfigured":true}}`)
-		write(stagePath, `{"dock":{"pinnedApps":["org.kde.dolphin","firefox"]}}`)
+		write(stagePath, `{"dock":{"pinnedApps":["kitty","firefox"]}}`)
 		for run := range 2 {
 			if res := reconcileDockStore(false); res.status >= recWarn {
 				t.Fatalf("run %d: %s", run, res.detail)
@@ -2070,13 +2076,24 @@ func TestReconcileDockStoreNeverRepinsStageDefaults(t *testing.T) {
 
 	t.Run("legacy stage pins migrate only installed apps", func(t *testing.T) {
 		write(shellPath, `{"dock":{}}`)
-		write(stagePath, `{"dock":{"pinnedApps":["org.kde.dolphin","firefox","nautilus"]}}`)
+		write(stagePath, `{"dock":{"pinnedApps":["kitty","firefox","nautilus"]}}`)
 		if res := reconcileDockStore(false); res.status != recFixed {
 			t.Fatalf("status = %v: %s", res.status, res.detail)
 		}
 		got := pins()
 		if len(got) != 2 || got[0] != "firefox" || got[1] != "nautilus" {
 			t.Fatalf("pins = %v, want [firefox nautilus]", got)
+		}
+	})
+
+	t.Run("retired stage defaults do not migrate", func(t *testing.T) {
+		write(shellPath, `{"dock":{}}`)
+		write(stagePath, `{"dock":{"pinnedApps":["org.kde.dolphin","kitty"]}}`)
+		if res := reconcileDockStore(false); res.status != recFixed {
+			t.Fatalf("status = %v: %s", res.status, res.detail)
+		}
+		if got := pins(); len(got) != 0 {
+			t.Fatalf("pins = %v, want no retired defaults", got)
 		}
 	})
 }
@@ -2522,6 +2539,9 @@ interface_branding: Ryoku Bootloader
 
 func TestReconcileStaleUpdateRun(t *testing.T) {
 	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	path := filepath.Join(dir, "ryoku-update.json")
 

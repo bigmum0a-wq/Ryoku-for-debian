@@ -951,12 +951,26 @@ Singleton {
     // point: this used to return early on a matching `widgetId`, which made
     // "two clocks in two corners" impossible to express. Returns the new
     // instance id so a caller can act on the one it just made.
+    function notifyHiddenDesktopWidgets() {
+        if (root.options.background.desktopIcons.showDesktopWidgets !== false)
+            return;
+        Quickshell.execDetached([
+            "notify-send", "-a", "Ryoku", "-i", "dialog-information",
+            "Desktop widget added",
+            "The widget is hidden because desktop widgets are turned off. Re-enable them in Ryoku Settings > Desktop > Items."
+        ]);
+    }
+
     function addWidgetToDesktop(widgetId, defaultX, defaultY, monitorName, lockBehavior = "hide") {
         // The provider owns the write and its history entry: for Ryoku a
         // re-add of a placed widget is a move, and only the store can say
         // what the walk-back of that is.
-        if (root.widgetProvider)
-            return root.widgetProvider.addWidget(widgetId, defaultX, defaultY, monitorName);
+        if (root.widgetProvider) {
+            const instanceId = root.widgetProvider.addWidget(widgetId, defaultX, defaultY, monitorName);
+            if (instanceId && lockBehavior !== "lockOnly")
+                root.notifyHiddenDesktopWidgets();
+            return instanceId;
+        }
         let cloned = JSON.parse(JSON.stringify(root.options.background.activeWidgets || []));
 
         let startX = defaultX !== undefined ? defaultX : 200;
@@ -994,6 +1008,8 @@ Singleton {
         cloned.push(entry);
         root.options.background.activeWidgets = cloned;
         root._recordWidgetEdit(instanceId, null, root._widgetEntryClone(entry), cloned.length - 1);
+        if (lockBehavior !== "lockOnly")
+            root.notifyHiddenDesktopWidgets();
         return instanceId;
     }
 
@@ -2819,15 +2835,13 @@ Singleton {
                 property int wallpapers: 0 // 0: No | 1: Yes
                 property int translator: 1 // 0: No | 1: Default (illogical-impulse) | 2: Expressive (reworked)
                 property int player: 0 // 0: No | 1: Yes
-                property int phone: 1 // 0: No | 1: Yes — Phone tab (future KDE Connect + scrcpy external)
+                property int phone: 1 // 0: No | 1: Yes — phone tools and scrcpy integration
             }
 
             property JsonObject phone: JsonObject {
                 property bool kdeconnectEnabled: true
-                // Shell actions offered to the phone through KDE Connect's Run Command plugin
-                // (mirror, recording, media, lock...). Written into kdeconnect's own config.
+                // Shell actions offered to the phone through KDE Connect's Run Command plugin.
                 property bool remoteCommands: true
-                // Keep phone notifications in the desktop list/popups too, not only the Phone tab
                 property bool mirrorNotificationsToDesktop: true
                 property bool showPeripheralCards: true
                 property JsonObject contacts: JsonObject {
@@ -2852,7 +2866,7 @@ Singleton {
                     property int maxSize: 0
                     property int videoBuffer: 0  // scrcpy 4.0 default is 0ms — 80ms adds visible latency
                     property bool useWireless: false
-                    property bool autoWirelessIp: true  // resolve IP live from KDE Connect instead of the manual field
+                    property bool autoWirelessIp: true // Resolve the phone's wireless address through KDE Connect.
                     // Android 11+ wireless debugging re-rolls its port whenever adbd restarts (a screen
                     // unlock is enough), which kills any running scrcpy. `adb tcpip 5555` pins a classic
                     // TCP port that survives those restarts, until the phone reboots. Off by default:
@@ -3298,12 +3312,12 @@ Singleton {
             }
 
             property JsonObject apps: JsonObject {
-                property string bluetooth: "kcmshell6 kcm_bluetooth"
+                property string bluetooth: "blueman-manager"
                 property string changePassword: "kitty -1 --hold=yes fish -i -c 'passwd'"
-                property string network: "kcmshell6 kcm_networkmanagement"
-                property string manageUser: "kcmshell6 kcm_users"
-                property string networkEthernet: "kcmshell6 kcm_networkmanagement"
-                property string taskManager: "plasma-systemmonitor --page-name Processes"
+                property string network: "nm-connection-editor"
+                property string manageUser: ""
+                property string networkEthernet: "nm-connection-editor"
+                property string taskManager: "missioncenter"
                 property string terminal: "kitty -1" // This is only for shell actions
                 property string update: "kitty -1 --hold=yes fish -i -c 'ryoku update --system'"
                 property string volumeMixer: "command -v pavucontrol-qt >/dev/null 2>&1 && exec pavucontrol-qt || exec pavucontrol"
@@ -4374,6 +4388,12 @@ Singleton {
                     property bool keepSorted: false // re-sort whenever an icon comes or goes
                     property bool stacks: false // one stack per kind: apps, folders, files
                     property bool hidden: false // a clean desktop; the icons stay stored
+                    // Independent visibility filters. These only filter the
+                    // rendered projection; desktopShortcutsJson keeps every
+                    // item, its per-screen position, and its folder state.
+                    property bool showFilesAndFolders: true
+                    property bool showApplications: true
+                    property bool showDesktopWidgets: true
                     property string openOn: "double" // single | double
                     property string labels: "always" // always | hover | never
                     property int labelLines: 1 // 1 | 2
@@ -5624,7 +5644,7 @@ Singleton {
                 property string launchAnimation: "bounce"
                 property string notificationAnimation: "bounce"
                 property string position: "auto"
-                property list<string> pinnedApps: ["org.kde.dolphin", "kitty"]
+                property list<string> pinnedApps: ["kitty"]
                 property list<string> ignoredAppRegexes: []
                 property list<string> pinnedFiles: []
                 // Each entry is { id: string, apps: list<string> } and is
@@ -5699,7 +5719,7 @@ Singleton {
                 // is left, so turning the feature on no longer makes the dock
                 // undo every reorder.
                 property list<string> manualOrder: []
-                property list<string> order: ["pin", "app:org.kde.dolphin", "app:kitty", "runningApps", "media", "weather", "sports", "livePreview", "phone", "trash", "overview"]
+                property list<string> order: ["pin", "app:kitty", "runningApps", "media", "weather", "sports", "livePreview", "phone", "trash", "overview"]
             }
             property JsonObject contextMenu: JsonObject {
                 // "comfortable" (58 px pill rows) or "compact" (34 px rows, an
@@ -5905,7 +5925,7 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
-                property list<string> pinnedApps: ["org.kde.dolphin", "kitty", "cmake-gui"]
+                property list<string> pinnedApps: ["kitty", "cmake-gui"]
 
                 /**
                  * KRunner-style typing: with nothing on screen to type into, the first

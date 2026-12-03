@@ -260,7 +260,7 @@ func TestApplyMatchingPreviewDoesNotRestartReveal(t *testing.T) {
 func TestNarrowerApplyRepaintsTheRestOfThePreview(t *testing.T) {
 	for _, previewOn := range [][]string{nil, {"DP-1", "DP-2"}} {
 		t.Run(strings.Join(append([]string{"preview"}, previewOn...), "-"), func(t *testing.T) {
-			t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+			t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 			d := previewTestDaemon(t)
 			base := previewTestStill(t, d, "base.png")
 			right := previewTestStill(t, d, "right.png")
@@ -355,7 +355,7 @@ func TestPreviewRejectsNonStaticAndMissing(t *testing.T) {
 }
 
 func TestPreviewByKeyResolvesEntry(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	oldGenerator := previewColorGenerator
 	t.Cleanup(func() { previewColorGenerator = oldGenerator })
@@ -394,7 +394,7 @@ func TestPreviewByKeyResolvesEntry(t *testing.T) {
 }
 
 func TestPreviewPaletteIsIsolatedCachedAndRestored(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	d := previewTestDaemon(t)
@@ -455,7 +455,7 @@ func TestPreviewPaletteIsIsolatedCachedAndRestored(t *testing.T) {
 }
 
 func TestClearedPreviewDropsLatePalette(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	d := previewTestDaemon(t)
 	wall := previewTestStill(t, d, "late.png")
@@ -475,7 +475,7 @@ func TestClearedPreviewDropsLatePalette(t *testing.T) {
 }
 
 func TestPreviewPalettePublishesByAtomicReplacement(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	path := filepath.Join(runtimeDir, "ryoku-wall-preview.json")
 	if err := os.WriteFile(path, []byte(`{"primary":"#111111"}`), 0o600); err != nil {

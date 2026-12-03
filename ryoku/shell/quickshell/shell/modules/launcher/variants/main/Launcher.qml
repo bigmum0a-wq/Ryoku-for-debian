@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
@@ -6,6 +8,7 @@ import "metrics.js" as MainMetrics
 import "../../shared" as Shared
 import "." as MainVariant
 import Ryoku.Ui.Singletons
+import stage.modules.ii.background.shortcuts
 
 // The command palette body: a search row over the rest dashboard (empty query),
 // the all-apps grid (Ctrl+A from rest), the action-mode tabs + list ("/" prefix),
@@ -20,6 +23,9 @@ Item {
     property string query: ""
     property bool allApps: false
     property bool help: false
+    property bool appContextOpen: false
+    property var appContextEntry: null
+    property point appContextPosition: Qt.point(0, 0)
 
     required property Item providerSet
     signal requestClose()
@@ -120,6 +126,21 @@ Item {
         root.results = Dispatcher.results(root.query, Metrics.maxResults);
         root.appEntries = Dispatcher.resultsFor("apps", "", "", 0);
         root.totalCount = root.appEntries.length;
+    }
+
+    function openAppContext(entry, position) {
+        if (!entry || !entry.appId)
+            return;
+        root.appContextEntry = {
+            id: String(entry.appId),
+            type: "app",
+            name: String(entry.title || entry.appId),
+            icon: String(entry.icon || "application-x-executable"),
+            path: String(entry.path || "")
+        };
+        const point = appGrid.mapToItem(root, position.x, position.y);
+        root.appContextPosition = Qt.point(point.x, point.y);
+        root.appContextOpen = true;
     }
 
     // Machine-readable snapshot consumed by the stable selector.
@@ -466,11 +487,27 @@ Item {
         height: root.gridH - MainMetrics.padRow * root.s
         s: root.s
         entries: root.appEntries
+        onContextRequested: (entry, position) => root.openAppContext(entry, position)
         onActivated: closeRequested => {
             if (closeRequested)
                 root.requestClose();
         }
         onSelectionLost: panel.open = false
+    }
+
+    Loader {
+        id: appContextDialog
+        parent: root
+        anchors.fill: parent
+        z: 110
+        active: root.appContextOpen
+        sourceComponent: DesktopShortcutContextDialog {
+            entry: root.appContextEntry ?? ({})
+            screenName: Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
+            anchorPoint: root.appContextPosition
+            uninstallOnly: true
+            onCloseRequested: root.appContextOpen = false
+        }
     }
 
     MainVariant.ResultList {

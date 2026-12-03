@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import "../../shared/Singletons"
 import "metrics.js" as MainMetrics
 import "../../shared/lib/results.js" as Results
@@ -21,6 +20,7 @@ Flickable {
     property bool selectionSyncing: false
 
     signal activated(bool closeRequested)
+    signal contextRequested(var entry, point position)
     signal selectionLost()
 
     readonly property real columnSpacing: 4 * s
@@ -255,11 +255,19 @@ Flickable {
                                 id: tileArea
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
                                 // keep pointer and keyboard on one selection so
                                 // Enter always launches the highlighted tile.
                                 onEntered: grid.selectedIndex = tile.item.flat
-                                onClicked: grid.launch(tile.entry)
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) {
+                                        const point = tileArea.mapToItem(grid, mouse.x, mouse.y);
+                                        grid.contextRequested(tile.entry, Qt.point(point.x, point.y));
+                                    } else {
+                                        grid.launch(tile.entry);
+                                    }
+                                }
                             }
                         }
                     }

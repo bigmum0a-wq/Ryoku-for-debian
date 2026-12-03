@@ -15,7 +15,7 @@ set -euo pipefail
 
 state_dir="${RYOKU_STATE_PATH:-${XDG_STATE_HOME:-$HOME/.local/state}/ryoku}"
 state_file="${RYOKU_CAFFEINE_STATE_FILE:-$state_dir/caffeine.enabled}"
-lock_file="${RYOKU_CAFFEINE_LOCK_FILE:-${XDG_RUNTIME_DIR:-/tmp}/ryoku-caffeine.lock}"
+lock_file="${RYOKU_CAFFEINE_LOCK_FILE:-${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-caffeine.lock}"
 unit_name="${RYOKU_CAFFEINE_UNIT_NAME:-ryoku-caffeine-inhibit}"
 
 inhibit_pattern="[r]yoku-caffeine-inhibit"

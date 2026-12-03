@@ -459,7 +459,7 @@ start_recording() {
     return 0
   fi
   require_command ryoku-gpu-screen-recorder "GPU Screen Recorder"
-  require_command ryoku-gsr-cli gsr-cli
+  require_command ryoku-gsr-cli "GPU Screen Recorder control"
 
   rm -f "$PID_FILE" "$STOP_FILE" "$STATUS_FILE" "$GSR_SOCKET"
 
@@ -601,7 +601,7 @@ stop_recording() {
 # ── pause/resume toggle the live capture through the IPC socket; gsr-cli's own
 # reply is relayed back to the shell by the daemon.
 set_paused() {
-  require_command ryoku-gsr-cli gsr-cli
+  require_command ryoku-gsr-cli "GPU Screen Recorder control"
   ryoku-gsr-cli -ipc "$GSR_SOCKET" set-paused "$1"
 }
 

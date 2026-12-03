@@ -35,14 +35,53 @@ StyledFlickable {
 
                 SettingRow {
                     width: parent.width
-                    label: Translation.tr("Show icons")
-                    desc: Translation.tr("Keep shortcuts visible on this display")
+                    label: Translation.tr("Show desktop shortcuts")
+                    desc: Translation.tr("Show the saved desktop shortcuts across connected displays")
                     controlWidth: showIcons.implicitWidth
                     Sw {
                         id: showIcons
                         anchors.centerIn: parent
                         on: !DesktopShortcuts.hidden
                         onToggled: DesktopShortcuts.setHidden(!v)
+                    }
+                }
+                SettingRow {
+                    width: parent.width
+                    divider: true
+                    label: Translation.tr("Show files and folders")
+                    desc: Translation.tr("Hide desktop files and folders without removing them or changing their positions")
+                    controlWidth: showFilesAndFolders.implicitWidth
+                    Sw {
+                        id: showFilesAndFolders
+                        anchors.centerIn: parent
+                        on: root.options.showFilesAndFolders !== false
+                        onToggled: v => root.options.showFilesAndFolders = v
+                    }
+                }
+                SettingRow {
+                    width: parent.width
+                    divider: true
+                    label: Translation.tr("Show application shortcuts")
+                    desc: Translation.tr("Hide desktop application shortcuts while keeping their saved layout")
+                    controlWidth: showApplications.implicitWidth
+                    Sw {
+                        id: showApplications
+                        anchors.centerIn: parent
+                        on: root.options.showApplications !== false
+                        onToggled: v => root.options.showApplications = v
+                    }
+                }
+                SettingRow {
+                    width: parent.width
+                    divider: true
+                    label: Translation.tr("Show desktop widgets")
+                    desc: Translation.tr("Hide widgets without deleting their settings or positions")
+                    controlWidth: showDesktopWidgets.implicitWidth
+                    Sw {
+                        id: showDesktopWidgets
+                        anchors.centerIn: parent
+                        on: root.options.showDesktopWidgets !== false
+                        onToggled: v => root.options.showDesktopWidgets = v
                     }
                 }
                 SettingRow {

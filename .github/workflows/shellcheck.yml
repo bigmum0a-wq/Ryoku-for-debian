@@ -1,6 +1,13 @@
 name: ShellCheck
 
 on:
+  workflow_call:
+    inputs:
+      scope:
+        description: Files to lint
+        required: false
+        type: string
+        default: all
   pull_request:
     paths:
       - '**/*.sh'
@@ -15,6 +22,9 @@ on:
   push:
     branches:
       - main
+      - debian/port
+    tags:
+      - 'v*'
     paths:
       - '**/*.sh'
       - '**/*.bash'
@@ -46,7 +56,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
 
@@ -80,7 +90,7 @@ jobs:
           set -euo pipefail
 
           files="$(mktemp)"
-          scope="${{ github.event.inputs.scope || 'changed' }}"
+          scope="${{ inputs.scope || 'changed' }}"
 
           collect_from_git_stream() {
             while IFS= read -r -d '' file; do

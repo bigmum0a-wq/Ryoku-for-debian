@@ -115,7 +115,7 @@ Item {
     // control line per call; the daemon owns mousemap.json and the grabs, so
     // the page never touches a file. Same socket grammar the Recording page
     // uses for the keypress overlay.
-    readonly property string shellSockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+    readonly property string shellSockPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
     property var mouseDevices: []
     property var mouseMaps: ({})
     property bool mouseDaemonSeen: false

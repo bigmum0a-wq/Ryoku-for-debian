@@ -4,7 +4,7 @@ Sanitizes HTML for Qt RichText rendering. Saves raw HTML to a temp file.
 Usage: fetch_email_body.py <refresh_token> <message_id>
 Outputs JSON: { "body": "<sanitized html>", "htmlPath": "<path>", "attachments": [...] }
 """
-import sys, json, base64, re, os, urllib.request, urllib.parse
+import sys, json, base64, re, os, stat, tempfile, urllib.request, urllib.parse
 from html.parser import HTMLParser
 import html as html_mod
 import gmail_config
@@ -479,10 +479,14 @@ def main():
 
     if html_body:
         try:
-            tmp_path = f"/tmp/qs_email_{message_id}.html"
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                f.write(html_body)
-            html_path = tmp_path
+            runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+            if os.path.isabs(runtime) and not os.path.islink(runtime):
+                runtime_info = os.stat(runtime, follow_symlinks=False)
+                if (stat.S_ISDIR(runtime_info.st_mode) and runtime_info.st_uid == os.getuid()
+                        and runtime_info.st_mode & 0o077 == 0):
+                    fd, html_path = tempfile.mkstemp(prefix="ryoku-email-", suffix=".html", dir=runtime)
+                    with os.fdopen(fd, "w", encoding="utf-8") as f:
+                        f.write(html_body)
         except Exception:
             html_path = ""
         safe_html = sanitize_html(html_body)

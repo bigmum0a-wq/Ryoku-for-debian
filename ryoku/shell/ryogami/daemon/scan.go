@@ -181,6 +181,9 @@ func processItem(it scanned, prior map[string]Entry, onItem func(Entry)) Entry {
 		Mtime:     it.mtime,
 		Filesize:  it.filesize,
 	}
+	// Metadata is useful even when an optional thumbnail tool is unavailable.
+	// Resolve dimensions before the thumbnail path can return early on failure.
+	fillDims(&e, it)
 	if p, ok := prior[it.key]; ok {
 		e.Favourite = p.Favourite
 		e.ApplyCount = p.ApplyCount
@@ -226,7 +229,6 @@ func processItem(it scanned, prior map[string]Entry, onItem func(Entry)) Entry {
 	e.Hue = int(hueBucket(hue, sat))
 	e.Sat = int(sat)
 	e.Richness = int(richness)
-	fillDims(&e, it)
 	e.Tags = buildTags(it, e.Hue)
 
 	if regen {

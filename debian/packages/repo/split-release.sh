@@ -24,8 +24,8 @@ split -b 20M -d -a 2 "$TARBALL" "$OUT_DIR/ryoku-deb-repo-${VER}.tar.gz.part-"
 
 (
   cd "$OUT_DIR"
-  sha256sum ryoku-deb-repo-${VER}.tar.gz.part-* > "ryoku-deb-repo-${VER}.sha256"
-  ls -1 ryoku-deb-repo-${VER}.tar.gz.part-* > "parts.manifest"
+  printf '%s\n' ryoku-deb-repo-${VER}.tar.gz.part-* > "parts.manifest"
+  sha256sum parts.manifest ryoku-deb-repo-${VER}.tar.gz.part-* > "ryoku-deb-repo-${VER}.sha256"
   # Checksum of the complete archive once reassembled
   sha256sum "$TARBALL" | awk -v name="ryoku-deb-repo-${VER}.tar.gz" '{print $1 "  " name}' >> "ryoku-deb-repo-${VER}.sha256"
 )

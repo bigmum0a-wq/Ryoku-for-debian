@@ -453,19 +453,19 @@ func TestEditionPackagePlansIncludeSelectedFileManagerAppsAndRadio(t *testing.T)
 				distro = newFedoraLinux()
 			}
 			p := defaultPlanForEdition(&facts{distro: distro}, edition)
-			p.fileManager = "dolphin"
+			p.fileManager = "nautilus"
 			e := &engine{f: &facts{distro: distro}, p: p, payload: root}
 			packages, err := e.readEditionPackages(editionName)
 			if err != nil {
 				t.Fatal(err)
 			}
 			set := packageSet(packages)
-			for _, pkg := range []string{"dolphin", "ryotunes", "ryomanager", "ryoku-rashin", "mpv", "mpv-mpris"} {
+			for _, pkg := range []string{"nautilus", "nautilus-python", "ryotunes", "ryomanager", "ryoku-rashin", "mpv", "mpv-mpris"} {
 				if !set[pkg] {
 					t.Errorf("selected package %s is missing from %v", pkg, packages)
 				}
 			}
-			for _, pkg := range []string{"nautilus", "nautilus-python", "thunar"} {
+			for _, pkg := range []string{"thunar", "Thunar"} {
 				if set[pkg] {
 					t.Errorf("losing file manager package %s is present", pkg)
 				}

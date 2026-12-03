@@ -62,6 +62,9 @@ func (a *App) Transient(args []string) int {
 	if err != nil {
 		return a.failf("%v", err)
 	}
+	if a.runtimeDir() == "" {
+		return a.failf("XDG_RUNTIME_DIR is required for transient jobs")
+	}
 	switch verb {
 	case "start":
 		opts, ok := parseTransient(args[2:])

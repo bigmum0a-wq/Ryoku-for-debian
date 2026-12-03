@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -65,19 +64,19 @@ func wallFrameHasPreview(frame ryogamiFrame) bool {
 	return false
 }
 
-func ryogamiSock() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
-	}
-	return filepath.Join(dir, "ryogami.sock")
+func ryogamiSock() (string, error) {
+	return runtimeSocketPath("ryogami.sock")
 }
 
 // ryogamiCmd sends one command line to ryogami and returns its single reply
 // line. Timeouts are short: ryogami answers surface commands from memory, and a
 // hung daemon must never wedge the depth worker.
 func ryogamiCmd(line string) (string, error) {
-	conn, err := net.DialTimeout("unix", ryogamiSock(), 2*time.Second)
+	path, err := ryogamiSock()
+	if err != nil {
+		return "", err
+	}
+	conn, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
 		return "", err
 	}
@@ -223,7 +222,17 @@ func (d *daemon) watchRyogami() {
 		default:
 		}
 
-		conn, err := net.Dial("unix", ryogamiSock())
+		path, pathErr := ryogamiSock()
+		if pathErr != nil {
+			select {
+			case <-d.quit:
+				return
+			case <-time.After(backoff):
+			}
+			backoff = capDur(backoff*2, maxBackoff)
+			continue
+		}
+		conn, err := net.Dial("unix", path)
 		if err != nil {
 			select {
 			case <-d.quit:

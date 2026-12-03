@@ -3,9 +3,11 @@
 # Handles cliphist cleanup to prevent screenshot spam
 
 set -euo pipefail
+umask 077
 
 preview_dir="$HOME/.cache/inir/window-previews"
 mkdir -p "$preview_dir"
+chmod 0700 "$preview_dir"
 
 resolve_bin() {
   local name="$1" path
@@ -44,8 +46,18 @@ for arg in "$@"; do
   fi
 done
 
+runtime_dir="${XDG_RUNTIME_DIR:-}"
+[[ -n "$runtime_dir" && "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" && -O "$runtime_dir" ]] || {
+  echo "A private session runtime directory is required for window captures" >&2
+  exit 1
+}
+runtime_mode="$(stat -c '%a' -- "$runtime_dir")" || exit 1
+[[ "$runtime_mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$runtime_mode & 077) == 0 )) || {
+  echo "The session runtime directory is accessible by other users; refusing to capture windows" >&2
+  exit 1
+}
 state_dir="$(mktemp -d -t inir-window-previews.XXXXXX)"
-preview_marker="${XDG_RUNTIME_DIR:-/tmp}/inir-window-preview-capture-${UID:-$(id -u)}"
+preview_marker="$runtime_dir/inir-window-preview-capture-${UID:-$(id -u)}"
 
 cleanup_exit() {
   rm -f -- "$preview_marker" 2>/dev/null || true

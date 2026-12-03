@@ -175,53 +175,6 @@ Item {
     // applies a layout to every workspace of one output through the seam; a
     // failure is reported and the page re-reads the real state
     property string tilingError: ""
-    property bool titlebarButtonsEnabled: true
-    property bool titlebarPluginAvailable: false
-
-    Process {
-        id: titlebarStatusProc
-        command: ["ryoku-hyprbars-init", "--status"]
-        stdout: StdioCollector { id: titlebarStatusOut }
-        onExited: (code) => {
-            if (code === 0) {
-                var val = titlebarStatusOut.text.trim();
-                if (val === "false") pg.titlebarButtonsEnabled = false;
-                else if (val === "true") pg.titlebarButtonsEnabled = true;
-            }
-        }
-        Component.onCompleted: running = true
-    }
-
-    Process {
-        id: titlebarAvailabilityProc
-        command: ["ryoku-hyprbars-init", "--available"]
-        stdout: StdioCollector { id: titlebarAvailabilityOut }
-        onExited: (code) => {
-            pg.titlebarPluginAvailable = code === 0 && titlebarAvailabilityOut.text.trim() === "true";
-        }
-        Component.onCompleted: running = true
-    }
-
-    Timer {
-        interval: 10000
-        repeat: true
-        running: pg.visible
-        onTriggered: if (!titlebarAvailabilityProc.running) titlebarAvailabilityProc.running = true
-    }
-
-    Process {
-        id: titlebarSetProc
-        onExited: (code) => {
-            if (code === 0) titlebarStatusProc.running = true;
-        }
-    }
-
-    function setTitlebarButtons(on) {
-        pg.titlebarButtonsEnabled = on;
-        titlebarSetProc.command = ["ryoku-hyprbars-init", "--set", on ? "on" : "off"];
-        titlebarSetProc.running = true;
-    }
-
     function setOutputLayout(output, layout) {
         tilingSet.command = ["ryoku-output-tiling", "set", output, layout];
         tilingSet.running = true;
@@ -255,25 +208,6 @@ Item {
                 color: Tokens.ink
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fSmall
-            }
-            SettingCard {
-                width: parent.width
-                title: I18n.tr("WINDOW TITLEBARS")
-                SettingRow {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    label: I18n.tr("Apple-style window buttons")
-                    desc: pg.titlebarPluginAvailable
-                        ? I18n.tr("Ryoku's close (×), stash (−) and resize (+) buttons are ready. Application-drawn titlebar buttons stay disabled.")
-                        : I18n.tr("Ryoku is preparing a Hyprbars build for this Hyprland. If it remains unavailable, open Plugins > Title bars and rebuild it. Application-drawn titlebar buttons stay disabled.")
-                    Sw {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        on: pg.titlebarButtonsEnabled
-                        enabled: pg.titlebarPluginAvailable
-                        onToggled: (v) => pg.setTitlebarButtons(v)
-                    }
-                }
             }
         }
     }

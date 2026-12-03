@@ -41,7 +41,7 @@ Scope {
         }
     }
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    // Use displayPlayers - includes title/position dedup to prevent duplicates (e.g. plasma-browser-integration)
+    // Use displayPlayers, which deduplicates matching MPRIS players from browsers.
     readonly property var allPlayers: MprisController.displayPlayers
     readonly property real osdWidth: Appearance.sizes.osdWidth
     readonly property real widgetWidth: Appearance.sizes.mediaControlsWidth

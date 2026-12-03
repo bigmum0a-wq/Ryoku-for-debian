@@ -342,41 +342,6 @@ Item {
                 }
             }
 
-            SettingCard {
-                width: parent.width
-                title: I18n.tr("KDE & QT BRIDGE")
-
-                SettingRow {
-                    anchors.left: parent.left; anchors.right: parent.right
-                    divider: true
-                    label: I18n.tr("Sync Ryoku palette to KDE/Qt")
-                    desc: I18n.tr("Generate RyokuDynamic color scheme + Kvantum style and apply org.ryoku.desktop.")
-                    controlWidth: 165
-                    Rectangle {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: 155; height: 30; radius: Tokens.rSm
-                        color: Tokens.surface2
-                        border.width: syncKdeHover.hovered ? 2 : 1
-                        border.color: syncKdeHover.hovered ? Tokens.accent : Tokens.lineSoft
-                        HoverHandler { id: syncKdeHover }
-                        TapHandler {
-                            onTapped: {
-                                Quickshell.execDetached(["ryoku-apply-kde-theme"]);
-                            }
-                        }
-                        Text {
-                            anchors.centerIn: parent
-                            text: I18n.tr("Sync Ryoku → KDE")
-                            color: Tokens.ink
-                            font.family: Tokens.ui; font.pixelSize: Tokens.fSmall; font.weight: Font.Medium
-                        }
-                    }
-                }
-
-
-
-
-            }
         }
     }
 }

@@ -65,9 +65,9 @@ func TestEditionChoicesDefaultsAndDrops(t *testing.T) {
 		fileManagers string
 		compositors  string
 	}{
-		{edition: "arch", browsers: "firefox,chromium,zen,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri,wayfire"},
-		{edition: "void", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "niri"},
-		{edition: "fedora", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,dolphin,thunar", compositors: "hyprland,niri"},
+		{edition: "arch", browsers: "firefox,chromium,zen,none", shells: "fish,zsh,bash", fileManagers: "nautilus,thunar", compositors: "hyprland,niri,wayfire"},
+		{edition: "void", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,thunar", compositors: "niri"},
+		{edition: "fedora", browsers: "firefox,chromium,none", shells: "fish,zsh,bash", fileManagers: "nautilus,thunar", compositors: "hyprland,niri"},
 	} {
 		t.Run(test.edition, func(t *testing.T) {
 			plan := resolvedPlan(t, test.edition)
@@ -108,8 +108,8 @@ func TestEditionChoicesDefaultsAndDrops(t *testing.T) {
 			if got := ExistingLoginShell("/usr/bin/nu", plan.AvailableIDs(LoginShell)); got != "fish" {
 				t.Fatalf("unsupported existing shell = %q, want fish", got)
 			}
-			if got := ExistingFileManager("/usr/bin/dolphin", plan.AvailableIDs(FileManager)); got != "dolphin" {
-				t.Fatalf("supported existing file manager = %q, want dolphin", got)
+			if got := ExistingFileManager("/usr/bin/dolphin", plan.AvailableIDs(FileManager)); got != "nautilus" {
+				t.Fatalf("retired KDE file manager fallback = %q, want nautilus", got)
 			}
 			if got := ExistingFileManager("/usr/bin/pcmanfm", plan.AvailableIDs(FileManager)); got != "nautilus" {
 				t.Fatalf("unsupported existing file manager = %q, want nautilus", got)
@@ -396,7 +396,7 @@ func TestComponentDropAndHideRules(t *testing.T) {
 		}
 	}
 
-	if got, want := strings.Join(DropPackagesFor(FileManager, "nautilus"), ","), "dolphin,thunar"; got != want {
+	if got, want := strings.Join(DropPackagesFor(FileManager, "nautilus"), ","), "thunar"; got != want {
 		t.Fatalf("nautilus file-manager drops = %q, want %q", got, want)
 	}
 	if got, want := strings.Join(DropPackagesFor(FileManager, "dolphin"), ","), "nautilus,nautilus-python,thunar"; got != want {

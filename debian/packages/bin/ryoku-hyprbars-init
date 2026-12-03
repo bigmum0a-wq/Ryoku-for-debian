@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # ryoku-hyprbars-init — Load and configure native Hyprland window titlebars (hyprbars)
-# Default style: Apple / macOS traffic lights (left-aligned) integrated into the window frame.
+# Default style: Apple / macOS traffic lights integrated into the window frame (left by default).
 #   Red    (×) : Close active window
 #   Yellow (−) : Stash window to bottom-right dock (ryoku-winstash hide)
 #   Green  (+) : 3-state resize cycle (max -> medium -> compact -> tiled via ryoku-winstash maximize)
 #
 # Subcommands:
 #   --status         Print "true" or "false" according to persisted state (default: true)
+#   --position       Print left or right (default: left)
 #   --available      Print whether a current Hyprbars build is installed
 #   --build          Build Hyprbars for the active Hyprland and install it for this user
 #   --set on|off     Persist enabled state and apply immediately
+#   --set-position left|right  Persist button alignment and apply immediately
 #   --reload-buttons  Reload Hyprland config to clear and re-register buttons safely
 #                     (hyprbars 1.0 has no clear_buttons; a reload is the only safe reset)
 set -u
+umask 077
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku"
 STATE_FILE="${STATE_DIR}/hyprbars.enabled"
+POSITION_FILE="${STATE_DIR}/hyprbars.position"
 
 read_enabled_state() {
   if [ -f "$STATE_FILE" ]; then
@@ -26,13 +30,21 @@ read_enabled_state() {
   echo "true"
 }
 
+read_button_position() {
+  [ -f "$POSITION_FILE" ] || { echo "left"; return; }
+  case "$(tr -d '[:space:]' < "$POSITION_FILE" 2>/dev/null || true)" in
+    right) echo "right" ;;
+    *)     echo "left" ;;
+  esac
+}
+
 plugin_available() {
   command -v ryoku-hub >/dev/null 2>&1 || return 1
   command -v jq >/dev/null 2>&1 || return 1
   local roster
   roster="$(ryoku-hub desktop plugins list --json 2>/dev/null)" || return 1
   printf '%s\n' "$roster" | jq -e \
-    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "loaded") and (.path | type == "string" and length > 0))' \
+    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "running") and (.path | type == "string" and length > 0))' \
     >/dev/null 2>&1
 }
 
@@ -40,7 +52,7 @@ matching_plugin_path() {
   command -v ryoku-hub >/dev/null 2>&1 || return 1
   command -v jq >/dev/null 2>&1 || return 1
   ryoku-hub desktop plugins list --json 2>/dev/null | jq -r \
-    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "loaded")) | .path // empty' \
+    '.plugins[]? | select(.id == "hyprbars" and .current == true and (.status == "ready" or .status == "running")) | .path // empty' \
     | head -n 1
 }
 
@@ -95,6 +107,10 @@ case "${1:-}" in
     read_enabled_state
     exit 0
     ;;
+  --position)
+    read_button_position
+    exit 0
+    ;;
   --available)
     if plugin_available; then echo "true"; else echo "false"; fi
     exit 0
@@ -107,14 +123,24 @@ case "${1:-}" in
     ;;
   --set)
     mkdir -p "$STATE_DIR"
-    case "${2:-on}" in
+    case "${2:-}" in
+      on|true|1|yes)  echo "true"  > "$STATE_FILE" ;;
       off|false|0|no) echo "false" > "$STATE_FILE" ;;
-      *)              echo "true"  > "$STATE_FILE" ;;
+      *) echo "Usage: $0 --set on|off" >&2; exit 2 ;;
+    esac
+    ;;
+  --set-position)
+    mkdir -p "$STATE_DIR"
+    case "${2:-}" in
+      left|right) printf '%s\n' "$2" > "$POSITION_FILE" ;;
+      *) echo "Usage: $0 --set-position left|right" >&2; exit 2 ;;
     esac
     ;;
   --reload-buttons)
     # hyprbars 1.0 has no clear_buttons API — a full config reload is the only
     # safe way to clear accumulated buttons and re-register exactly 3.
+    [ -n "${RYOKU_SESSION_KEY:-}" ] || { echo "Run this from an active Ryoku session." >&2; exit 1; }
+    command -v hyprctl >/dev/null 2>&1 || { echo "hyprctl is unavailable." >&2; exit 127; }
     hyprctl reload > /dev/null 2>&1 || true
     exit 0
     ;;
@@ -127,7 +153,10 @@ ENABLED="$(read_enabled_state)"
 command -v hyprctl >/dev/null 2>&1 || exit 0
 
 # Serialize startup and config-reload invocations before attempting a build.
-LOCK_FILE="/tmp/ryoku-hyprbars-init-${HYPRLAND_INSTANCE_SIGNATURE:-default}.lock"
+SESSION_ID="${HYPRLAND_INSTANCE_SIGNATURE:-default}"
+SESSION_ID="${SESSION_ID//[^a-zA-Z0-9_-]/_}"
+mkdir -p "$STATE_DIR"
+LOCK_FILE="$STATE_DIR/hyprbars-init-${SESSION_ID}.lock"
 exec 9>"$LOCK_FILE"
 flock -w 5 9 || exit 0
 
@@ -145,7 +174,7 @@ if [ -z "$BAR_SO" ] && [ "$ENABLED" = "true" ]; then
     else
       command -v notify-send >/dev/null 2>&1 && notify-send \
         "Ryoku window buttons unavailable" \
-        "Hyprbars could not be built for this Hyprland. See ~/.cache/ryoku/hyprbars-build.log and Ryoku Hub > Plugins > Title bars." \
+        "Hyprbars could not be built for this Hyprland. See ~/.cache/ryoku/hyprbars-build.log and Ryoku Hub > Plugins > Window buttons." \
         >/dev/null 2>&1 || true
     fi
   fi
@@ -174,6 +203,7 @@ fi
 # When ENABLED=false -> hide the entire bar AND its top-of-window space.
 # Super+H / Super+Q keybinds in binds.lua are ALWAYS active regardless.
 BAR_PART="${ENABLED}"
+BUTTON_POSITION="$(read_button_position)"
 hyprctl eval "
 hl.config({
     plugin = {
@@ -187,7 +217,7 @@ hl.config({
             bar_text_weight = \"medium\",
             bar_text_font = \"Sans\",
             bar_text_align = \"center\",
-            bar_buttons_alignment = \"left\",
+            bar_buttons_alignment = \"${BUTTON_POSITION}\",
             bar_padding = 14,
             bar_button_padding = 14,
             bar_part_of_window = ${BAR_PART},

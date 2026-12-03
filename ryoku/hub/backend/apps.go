@@ -46,14 +46,14 @@ var appRoleDefs = []struct {
 	}},
 	{"terminal", "Terminal", "kitty", [][2]string{
 		{"Kitty", "kitty"}, {"Alacritty", "alacritty"}, {"Foot", "foot"},
-		{"WezTerm", "wezterm"}, {"Ghostty", "ghostty"}, {"Konsole", "konsole"},
+		{"WezTerm", "wezterm"}, {"Ghostty", "ghostty"},
 	}},
 	{"editor", "Editor", "kitty -e nvim", [][2]string{
 		{"Neovim", "kitty -e nvim"}, {"Helix", "kitty -e hx"}, {"Vim", "kitty -e vim"},
 		{"VS Code", "code"}, {"VSCodium", "codium"}, {"Zed", "zed"}, {"Sublime Text", "subl"},
 	}},
 	{"files", "File manager", "nautilus", [][2]string{
-		{"Files (Nautilus)", "nautilus"}, {"Thunar", "thunar"}, {"Dolphin", "dolphin"},
+		{"Files (Nautilus)", "nautilus"}, {"Thunar", "thunar"},
 		{"Nemo", "nemo"}, {"PCManFM", "pcmanfm-qt"}, {"Yazi", "kitty -e yazi"},
 	}},
 	{"notes", "Notes", "", [][2]string{

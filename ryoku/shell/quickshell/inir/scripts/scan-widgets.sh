@@ -7,11 +7,14 @@ gen="${2:-}"
 
 loads=""
 if [ -n "$gen" ]; then
-    root="${XDG_RUNTIME_DIR:-/tmp}/inir/widget-loads"
-    loads="$root/g$gen"
-    mkdir -p "$loads" 2>/dev/null || loads=""
-    # The previous generation may still be finishing a load; only older links can go.
-    [ -n "$loads" ] && find "$root" -mindepth 1 -maxdepth 1 -name 'g*' ! -name "g$gen" ! -name "g$((gen - 1))" -exec rm -rf {} + 2>/dev/null
+    runtime_dir="${XDG_RUNTIME_DIR:-}"
+    if [ -n "$runtime_dir" ] && [ "${runtime_dir#/}" != "$runtime_dir" ] && [ -d "$runtime_dir" ] && [ ! -L "$runtime_dir" ]; then
+        root="$runtime_dir/inir/widget-loads"
+        loads="$root/g$gen"
+        (umask 077; mkdir -p "$loads") 2>/dev/null || loads=""
+        # The previous generation may still be finishing a load; only older links can go.
+        [ -n "$loads" ] && find "$root" -mindepth 1 -maxdepth 1 -name 'g*' ! -name "g$gen" ! -name "g$((gen - 1))" -exec rm -rf {} + 2>/dev/null
+    fi
 fi
 
 result="["

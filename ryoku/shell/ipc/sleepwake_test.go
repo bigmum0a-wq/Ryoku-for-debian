@@ -65,7 +65,7 @@ func fakeInitiallyHungPowerProvider(t *testing.T, countPath string) {
 
 func isolateOutputState(t *testing.T) {
 	t.Helper()
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 }
 
 func TestGraphicalLogin1UserSessionExcludesNonUserSurfaces(t *testing.T) {
@@ -1005,7 +1005,7 @@ func TestUnlockIsRejectedDuringSleepOrAnInactiveSession(t *testing.T) {
 }
 
 func TestUnlockPrepareKicksFallbackGuardWatcher(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	t.Setenv("XDG_SESSION_ID", "unlock-kick")
 	cycle := &sleepCycle{
 		block: &fakeSleepInhibitor{heldState: true},
@@ -1081,7 +1081,7 @@ func TestSleepAndResumeKickWatchers(t *testing.T) {
 }
 
 func TestResumeClearsSleepPhaseBeforeUnlock(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	t.Setenv("XDG_SESSION_ID", "resume-test")
 	cycle := &sleepCycle{
 		block:         &fakeSleepInhibitor{heldState: true},
@@ -1111,7 +1111,7 @@ func TestResumeClearsSleepPhaseBeforeUnlock(t *testing.T) {
 }
 
 func TestInactiveProtectionCannotReleaseBlockAcrossUnlockInvalidation(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	t.Setenv("XDG_SESSION_ID", "race-test")
 	marker := filepath.Join(runtimeDir, "qylock.race-test.locked")

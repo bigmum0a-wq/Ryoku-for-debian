@@ -68,7 +68,7 @@ QtObject {
     // First the time each app has played (MPRIS, never a browser or a video player), then how long each was
     // in front (Screen Time, when it is on), then the players people use most, in that order.
     readonly property var knownMusicApps: ["spotify", "com.github.th-ch.youtube-music", "tidal-hifi", "cider",
-        "feishin", "io.bassi.Amberol", "org.gnome.Rhythmbox3", "org.kde.elisa", "org.strawberrymusicplayer.strawberry",
+        "feishin", "io.bassi.Amberol", "org.gnome.Rhythmbox3", "org.strawberrymusicplayer.strawberry",
         "org.gnome.Lollypop", "com.spotify.Client"]
     function isMusicApp(entry): bool {
         if (!entry) return false

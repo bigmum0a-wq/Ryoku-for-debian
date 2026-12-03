@@ -55,7 +55,7 @@ Item {
     // backdrop itself waits on the Image decode before revealing.
     readonly property bool reloadReady: frame.ready
 
-    readonly property string sockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryogami.sock"
+    readonly property string sockPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryogami.sock" : ""
 
     function apply(line: string): void {
         frame.apply(line);

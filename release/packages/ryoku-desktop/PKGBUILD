@@ -93,9 +93,6 @@ depends=(
   'ryoku-cursor-material'
   # shell + the runtime the QML itself imports
   'quickshell'
-  # KSyntaxHighlighting (org.kde.syntaxhighlighting QML module) colours code
-  # blocks in the Super+S chat; the import is load-bearing, so it ships here.
-  'syntax-highlighting'
   # The user-facing applications are deliberately NOT depends (see optdepends):
   # pacman re-satisfies a dependency list on every upgrade, so a hard depend
   # reinstalled apps people deleted. The ISO pacstraps them from
@@ -230,7 +227,6 @@ optdepends=(
   'neovim: the shipped editor'
   'nautilus: graphical file manager'
   'nautilus-python: Ryoku stash actions in the Nautilus right-click menu'
-  'dolphin: file manager the installer can pick instead of Nautilus'
   'thunar: file manager the installer can pick instead of Nautilus'
   'ryotunes: the Ryoku music app the now-playing widget follows'
   'ryomanager: RyoManager, the system monitor and task manager'
@@ -242,8 +238,6 @@ optdepends=(
   'gamemode: gaming performance governor Steam invokes'
   'mangohud: in-game FPS and frametime overlay'
   'chromium: web browser'
-  'kdialog: folder picker fallback for rice export/import when zenity is absent'
-  'plasma-integration: full KDE platform theme for KDE apps (Dolphin, Kate); set QT_QPA_PLATFORMTHEME=kde'
   'qemu-desktop: GPU-passthrough VM (Ryoku Settings > GPU)'
   'libvirt: VM management for the passthrough VM'
   'edk2-ovmf: UEFI and Secure Boot firmware for the VM'

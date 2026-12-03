@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"ryoku-cli/internal/host"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,13 +122,19 @@ type publisher struct {
 }
 
 func runtimeDir() string {
-	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
-		return d
+	if _, err := host.PrivateRuntimePath("ryoku-update.json"); err != nil {
+		return ""
 	}
-	return "/tmp"
+	return os.Getenv("XDG_RUNTIME_DIR")
 }
 
-func runStatePath() string { return filepath.Join(runtimeDir(), "ryoku-update.json") }
+func runStatePath() string {
+	dir := runtimeDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "ryoku-update.json")
+}
 
 func writeState(st runState) {
 	b, err := json.Marshal(st)
@@ -135,8 +142,26 @@ func writeState(st runState) {
 		return
 	}
 	path := runStatePath()
+	if path == "" {
+		return
+	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return
+	}
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return
+	}
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
 		return
 	}
 	_ = os.Rename(tmp, path)
@@ -145,7 +170,11 @@ func writeState(st runState) {
 // readState decodes the current run-state; ok is false when there is none.
 func readState() (runState, bool) {
 	var st runState
-	b, err := os.ReadFile(runStatePath())
+	path := runStatePath()
+	if path == "" {
+		return st, false
+	}
+	b, err := os.ReadFile(path)
 	if err != nil || json.Unmarshal(b, &st) != nil {
 		return st, false
 	}
@@ -585,7 +614,13 @@ func (p *publisher) resume() {
 
 // answerPath is the back-channel a choice prompt is answered on: the Hub
 // writes the chosen option label here, and `ryoku update` reads it.
-func answerPath() string { return filepath.Join(runtimeDir(), "ryoku-update-answer") }
+func answerPath() string {
+	dir := runtimeDir()
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "ryoku-update-answer")
+}
 
 // publishPrompt writes a "prompt" phase the Hub renders as a question with
 // option buttons. Any prior answer is cleared first so a stale click cannot
@@ -599,11 +634,15 @@ func publishPrompt(id, title, detail string, options []string) {
 // elapses, then clears it. Returns the chosen option label and true, or "" and
 // false on timeout (the caller treats that as a decline).
 func awaitAnswer(timeout time.Duration) (string, bool) {
+	path := answerPath()
+	if path == "" {
+		return "", false
+	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if b, err := os.ReadFile(answerPath()); err == nil {
+		if b, err := os.ReadFile(path); err == nil {
 			choice := strings.TrimSpace(string(b))
-			_ = os.Remove(answerPath())
+			_ = os.Remove(path)
 			if choice != "" {
 				return choice, true
 			}

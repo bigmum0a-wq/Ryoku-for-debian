@@ -23,7 +23,7 @@ function shellQuote(value) {
 // "<n>%" steps pass straight through. Single-flock so concurrent taps serialise.
 function brightnessSetCmd(step) {
     var qStep = shellQuote(step)
-    return "RUNTIME_DIR=${XDG_RUNTIME_DIR:-/tmp}; exec 9>\"$RUNTIME_DIR/ryoku-qsbar-brightness.lock\"; flock -n 9 || exit 0; " +
+    return "RUNTIME_DIR=${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}; [ -d \"$RUNTIME_DIR\" ] && [ ! -L \"$RUNTIME_DIR\" ] && [ \"$(stat -c '%u %a' -- \"$RUNTIME_DIR\")\" = \"$(id -u) 700\" ] || exit 1; exec 9>\"$RUNTIME_DIR/ryoku-qsbar-brightness.lock\"; flock -n 9 || exit 0; " +
         backlightDeviceCmd +
         "STEP=" + qStep + "; " +
         "CURRENT=$(brightnessctl -d \"$BL\" -m 2>/dev/null | cut -d',' -f4 | tr -d '%' | awk '{print int($1)}'); " +

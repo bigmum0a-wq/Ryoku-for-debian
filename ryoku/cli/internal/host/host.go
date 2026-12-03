@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -361,13 +360,14 @@ func (a *App) probe(name string, args ...string) Result {
 }
 
 func (a *App) runtimeDir() string {
-	if a.cfg.RuntimeDir != "" {
-		return a.cfg.RuntimeDir
+	dir := a.cfg.RuntimeDir
+	if dir == "" {
+		dir = a.getenv("XDG_RUNTIME_DIR")
 	}
-	if dir := a.getenv("XDG_RUNTIME_DIR"); dir != "" {
-		return dir
+	if privateRuntimeDir(dir) != nil {
+		return ""
 	}
-	return filepath.Join("/tmp", "ryoku-"+strconv.Itoa(os.Getuid()))
+	return dir
 }
 
 func (a *App) run(name string, args ...string) Result {

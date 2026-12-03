@@ -55,6 +55,8 @@ const fxKitty = `# kitty
 font_family JetBrains Mono
 font_size 12
 background_opacity 0.9
+include current-theme.conf
+globinclude user.conf
 `
 
 const fxFish = `# fish
@@ -302,6 +304,9 @@ func TestApplyIngestsAndUnbinds(t *testing.T) {
 	kitty, _ := os.ReadFile(filepath.Join(configHome(), "kitty", "user.conf"))
 	if !strings.Contains(string(kitty), "font_family JetBrains Mono") || !strings.Contains(string(kitty), "# >>> ryoku-import ") {
 		t.Errorf("kitty/user.conf missing imported block:\n%s", kitty)
+	}
+	if strings.Contains(string(kitty), "include current-theme.conf") || strings.Contains(string(kitty), "globinclude user.conf") {
+		t.Errorf("kitty/user.conf imported recursive/repeated include directives:\n%s", kitty)
 	}
 }
 

@@ -389,7 +389,6 @@ func TestFedoraCompositorsComeFromEditionTable(t *testing.T) {
 		"blesh\tblesh\tdesktop\tFedora package.\n" +
 		"nautilus\tnautilus\tdesktop\tFedora package.\n" +
 		"nautilus-python\tnautilus-python\tdesktop\tFedora package.\n" +
-		"dolphin\tdolphin\toptional\tFedora package.\n" +
 		"thunar\tthunar\toptional\tFedora package.\n" +
 		"ryoku-desktop-hyprland\tryoku-desktop-hyprland\thyprland\tRyoku-owned RPM.\n" +
 		"ryoku-desktop-niri\tryoku-desktop-niri\tdesktop\tRyoku-owned RPM.\n" +

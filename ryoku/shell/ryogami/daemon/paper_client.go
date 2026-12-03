@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -88,15 +89,38 @@ type paperWorker struct {
 }
 
 // Resolved exactly as the renderer does so both ends agree without configuration.
-func (pc *paperClient) socketPath() string {
-	if p := os.Getenv("SKWD_PAPER_V2_SOCKET"); p != "" {
-		return p
-	}
+func (pc *paperClient) socketPath() (string, error) {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
-		dir = filepath.Join("/tmp", fmt.Sprintf("skwd-paper-v2-%d", os.Geteuid()))
+		return "", fmt.Errorf("XDG_RUNTIME_DIR is not set; refusing an insecure paper socket location")
 	}
-	return filepath.Join(dir, "skwd-paper-v2", "paper.sock")
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be an absolute, normalized path")
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("inspect XDG_RUNTIME_DIR: %w", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be a real private directory")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) != os.Geteuid() {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be owned by the current user")
+	}
+
+	sock := filepath.Join(dir, "skwd-paper-v2", "paper.sock")
+	if override := os.Getenv("SKWD_PAPER_V2_SOCKET"); override != "" {
+		if !filepath.IsAbs(override) || filepath.Clean(override) != override {
+			return "", fmt.Errorf("SKWD_PAPER_V2_SOCKET must be an absolute, normalized path")
+		}
+		rel, err := filepath.Rel(dir, override)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return "", fmt.Errorf("SKWD_PAPER_V2_SOCKET must be inside XDG_RUNTIME_DIR")
+		}
+		sock = override
+	}
+	return sock, nil
 }
 
 func (pc *paperClient) binary() string {
@@ -155,7 +179,11 @@ func (pc *paperClient) setAudio(mute *bool, volume *int, outputs []string) error
 }
 
 func (pc *paperClient) running() bool {
-	conn, err := net.DialTimeout("unix", pc.socketPath(), 200*time.Millisecond)
+	sock, err := pc.socketPath()
+	if err != nil {
+		return false
+	}
+	conn, err := net.DialTimeout("unix", sock, 200*time.Millisecond)
 	if err != nil {
 		return false
 	}
@@ -200,7 +228,10 @@ func (pc *paperClient) exchange(method string, params interface{}, spawn bool) (
 }
 
 func (pc *paperClient) connect(spawn bool) (net.Conn, error) {
-	sock := pc.socketPath()
+	sock, err := pc.socketPath()
+	if err != nil {
+		return nil, err
+	}
 	if conn, err := net.DialTimeout("unix", sock, time.Second); err == nil {
 		return conn, nil
 	}

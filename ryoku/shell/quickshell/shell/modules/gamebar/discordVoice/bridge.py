@@ -154,15 +154,24 @@ class VoiceBridge:
 
     @staticmethod
     def candidates() -> list[str]:
-        runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
-        roots = (runtime, f"{runtime}/app/com.discordapp.Discord", "/tmp")
+        runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        if not os.path.isabs(runtime) or os.path.islink(runtime):
+            return []
+        try:
+            info = os.stat(runtime, follow_symlinks=False)
+        except OSError:
+            return []
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077):
+            return []
+        roots = (runtime, f"{runtime}/app/com.discordapp.Discord")
         return [f"{root}/discord-ipc-{index}" for root in roots for index in range(10)]
 
     @staticmethod
     def own_socket(path: str) -> bool:
         # /tmp is shared: another user's socket there would receive the token
         try:
-            info = os.stat(path)
+            info = os.lstat(path)
         except OSError:
             return False
         return stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid()

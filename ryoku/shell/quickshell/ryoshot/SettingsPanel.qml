@@ -23,7 +23,7 @@ Item {
         stdout: StdioCollector { id: folderOut }
         function open() {
             command = ["sh", "-c",
-                "zenity --file-selection --directory 2>/dev/null || kdialog --getexistingdirectory ~ 2>/dev/null"];
+                "command -v zenity >/dev/null 2>&1 && zenity --file-selection --directory 2>/dev/null"];
             running = true;
         }
         onExited: (code) => {

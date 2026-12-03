@@ -362,34 +362,30 @@ Singleton {
 		return !!YtMusic.mpvPlayer || !!YtMusic.isPlaying;
 	}
 	
-	property bool hasPlasmaIntegration: false
 	property bool hasWtype: false
 	Process {
-		id: plasmaIntegrationCheckProc
+		id: wtypeCheckProc
 		running: false
-		command: ["/usr/bin/bash", "-c", "command -v plasma-browser-integration-host >/dev/null; plasma=$?; command -v wtype >/dev/null; wtype=$?; exit $((plasma + wtype * 10))"]
-		onExited: (exitCode) => {
-			root.hasPlasmaIntegration = (exitCode % 10) === 0;
-			root.hasWtype = Math.floor(exitCode / 10) === 0;
-		}
+		command: ["/usr/bin/sh", "-c", "command -v wtype >/dev/null 2>&1"]
+		onExited: (exitCode) => root.hasWtype = exitCode === 0
 	}
 
 	Timer {
-		id: plasmaCheckDefer
+		id: wtypeCheckDefer
 		interval: 1200
 		repeat: false
-		onTriggered: plasmaIntegrationCheckProc.running = true
+		onTriggered: wtypeCheckProc.running = true
 	}
 
 	Component.onCompleted: {
 		_streamMetadataRefresh.start()
-		plasmaCheckDefer.start()
+		wtypeCheckDefer.start()
 	}
 
 	Connections {
 		target: Config
 		function onReadyChanged() {
-			if (Config.ready) plasmaCheckDefer.start()
+			if (Config.ready) wtypeCheckDefer.start()
 		}
 	}
 	
@@ -424,11 +420,6 @@ Singleton {
 		}
 	}
 	
-	onHasPlasmaIntegrationChanged: {
-		root._updateMpvCache();
-		root._rebuildPlayerList();
-	}
-	
 	Connections {
 		target: YtMusic
 		function onMpvPlayerChanged() {
@@ -452,40 +443,6 @@ Singleton {
 			if (name === "org.mpris.MediaPlayer2.mpv") hasMpvBase = true;
 		}
 		_mpvInstanceCache = { hasMpvInstance, hasMpvBase };
-	}
-
-	// Check if a URL belongs to a known streaming/media site (not just YouTube)
-	function _isStreamingSite(url): bool {
-		if (!url) return false;
-		const u = url.toLowerCase();
-		// Video platforms
-		if (u.includes("youtube.com") || u.includes("youtu.be")) return true;
-		if (u.includes("music.youtube.com")) return true;
-		if (u.includes("twitch.tv")) return true;
-		if (u.includes("vimeo.com")) return true;
-		if (u.includes("dailymotion.com")) return true;
-		if (u.includes("crunchyroll.com")) return true;
-		if (u.includes("netflix.com")) return true;
-		if (u.includes("disneyplus.com")) return true;
-		if (u.includes("hbomax.com") || u.includes("max.com")) return true;
-		if (u.includes("primevideo.com") || u.includes("amazon.com/gp/video")) return true;
-		if (u.includes("hulu.com")) return true;
-		if (u.includes("peacocktv.com")) return true;
-		if (u.includes("bilibili.com")) return true;
-		if (u.includes("niconico.jp") || u.includes("nicovideo.jp")) return true;
-		// Audio/music platforms
-		if (u.includes("soundcloud.com")) return true;
-		if (u.includes("bandcamp.com")) return true;
-		if (u.includes("deezer.com")) return true;
-		if (u.includes("tidal.com")) return true;
-		if (u.includes("music.apple.com")) return true;
-		if (u.includes("pandora.com")) return true;
-		if (u.includes("mixcloud.com")) return true;
-		// Podcasts
-		if (u.includes("podcasts.google.com")) return true;
-		if (u.includes("open.spotify.com")) return true;
-		if (u.includes("podcasts.apple.com")) return true;
-		return false;
 	}
 
 	function _isYoutubeUrl(url): bool {
@@ -552,64 +509,6 @@ Singleton {
 		
 		// Filter playerctld proxy
 		if (name.startsWith('org.mpris.MediaPlayer2.playerctld')) return false;
-		
-		// Handle plasma-browser-integration (KDE Plasma)
-		// Accept browsers playing real media content (YouTube, streaming sites, long-form audio/video)
-		if (hasPlasmaIntegration) {
-			const isBrowser = name.startsWith('org.mpris.MediaPlayer2.firefox') ||
-				name.startsWith('org.mpris.MediaPlayer2.chromium') ||
-				name.startsWith('org.mpris.MediaPlayer2.chrome');
-			if (isBrowser) {
-				const trackUrl = player.metadata?.["xesam:url"] ?? "";
-				const hasProgress = (player.position ?? 0) > 0 || (player.length ?? 0) > 0;
-				if (!player.isPlaying && !hasProgress) return false;
-				// Accept known streaming sites
-				if (_isStreamingSite(trackUrl)) return true;
-				// Accept any browser media with sufficient length (> 30s = real content)
-				if ((player.length ?? 0) >= 30) return true;
-				// Accept if actively playing — live streams/TV (Twitch, etc.) never
-				// report position/length, so isPlaying alone is the reliable signal.
-				// The guard above already dropped the true noise case (not playing
-				// and no progress), so this can't let hover-preview junk through.
-				if (player.isPlaying) return true;
-				// Otherwise filter (likely noise)
-				return false;
-			}
-		}
-		// plasma-browser-integration publishes its own name
-		if (name === 'org.mpris.MediaPlayer2.plasma-browser-integration') {
-			const trackUrl = player.metadata?.["xesam:url"] ?? "";
-			const hasProgress = (player.position ?? 0) > 0 || (player.length ?? 0) > 0;
-			if (!player.isPlaying && !hasProgress) return false;
-
-			// KDE can leave a generic paused bridge (for example "(1) YouTube")
-			// beside Chromium's real, actively playing MPRIS object. Keeping both
-			// creates a duplicate media card and an extra effects tree. Drop only
-			// that generic bridge while another browser player is actually playing.
-			const genericTitle = root._normTitle(player.trackTitle)
-				.replace(/^\(\d+\)\s*/, "")
-			const genericBridge = genericTitle === "youtube"
-				|| genericTitle === "chromium"
-				|| genericTitle === "google chrome"
-				|| genericTitle === "firefox"
-			if (!player.isPlaying && genericBridge && root._hasOtherPlayingBrowserPlayer(player))
-				return false;
-
-			// During a YouTube thumbnail preview Plasma can publish the preview
-			// title while retaining the current video's URL and clearing its art.
-			// The native browser provider still carries the coherent title for that
-			// same URL, so prefer it until Plasma finishes the metadata handoff.
-			if (!(player.trackArtUrl ?? "").length
-					&& root._hasConflictingBrowserPeer(player))
-				return false;
-
-			if (_isStreamingSite(trackUrl)) return true;
-			if ((player.length ?? 0) >= 30) return true;
-			// Live streams/TV never report position/length — isPlaying is enough
-			// once the noise guard above has already run.
-			if (player.isPlaying) return true;
-			return false;
-		}
 		
 		// Filter duplicate MPD instances
 		if (name.endsWith('.mpd') && !name.endsWith('MediaPlayer2.mpd')) return false;
@@ -717,37 +616,10 @@ Singleton {
 		const name = (player.dbusName ?? "").toLowerCase();
 		const identity = (player.identity ?? "").toLowerCase();
 		const entry = (player.desktopEntry ?? "").toLowerCase();
-		return name.includes("plasma-browser-integration") || name.includes("firefox") ||
+		return name.includes("firefox") ||
 			name.includes("chrome") || name.includes("chromium") || name.includes("brave") ||
 			name.includes("vivaldi") || name.includes("opera") || identity.includes("firefox") ||
 			identity.includes("zen") || entry.includes("zen") || entry.includes("firefox");
-	}
-
-	function _hasOtherPlayingBrowserPlayer(excludedPlayer): bool {
-		for (const candidate of Mpris.players.values) {
-			if (candidate !== excludedPlayer && candidate?.isPlaying && root._isBrowserPlayer(candidate))
-				return true;
-		}
-		return false;
-	}
-
-	function _hasConflictingBrowserPeer(player): bool {
-		const url = (player?.metadata?.["xesam:url"] ?? "").toString();
-		const title = root._normTitle(root.titleOf(player))
-			.replace(/\s+-\s+youtube$/, "");
-		if (!url.length || !title.length) return false;
-
-		for (const candidate of Mpris.players.values) {
-			if (candidate === player || !root._isBrowserPlayer(candidate)) continue;
-			const candidateUrl = (candidate?.metadata?.["xesam:url"] ?? "").toString();
-			if (candidateUrl !== url) continue;
-			const candidateTitle = root._normTitle(root.titleOf(candidate))
-				.replace(/\s+-\s+youtube$/, "");
-			if (candidateTitle.length > 0 && !title.includes(candidateTitle)
-					&& !candidateTitle.includes(title))
-				return true;
-		}
-		return false;
 	}
 
 	function _isBrowserYoutubePlayer(player): bool {
@@ -954,9 +826,8 @@ Singleton {
 					Math.abs(p1.position - p2.position) <= 3 &&
 					Math.abs(p1.length - p2.length) <= 3;
 
-				// Same source URL (e.g. a browser's native MPRIS player and
-				// plasma-browser-integration both registering the same Twitch/
-				// live-TV tab under different titles and no shared duration).
+				// Same source URL (e.g. two browser MPRIS providers reporting the
+				// same tab under different titles and no shared duration).
 				const url1 = p1.metadata?.["xesam:url"] ?? "";
 				const url2 = p2.metadata?.["xesam:url"] ?? "";
 				const urlMatch = url1.length > 0 && url1 === url2;

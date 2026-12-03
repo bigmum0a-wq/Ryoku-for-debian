@@ -78,7 +78,7 @@ Singleton {
     Socket {
         id: ctl
         property string queued: ""
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
         function flushQueued() {
             if (!connected || !queued.length) return;
             write(queued); flush(); queued = "";

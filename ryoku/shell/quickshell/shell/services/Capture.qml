@@ -152,9 +152,15 @@ Singleton {
         var pending = root._pending;
         root._pending = null;
         var saveToFolder = root._save !== "clipboard" || root._beautify;
+        var runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        if (!saveToFolder && runtimeDir.length === 0) {
+            root._notify(I18n.tr("Could not capture screenshot"),
+                I18n.tr("A private session runtime directory is unavailable."));
+            return;
+        }
         root._outPath = saveToFolder
             ? (root.shotsDir + "/" + root._stamp() + "_screenshot.png")
-            : "/tmp/ryoku-shot-clipboard.png";
+            : (runtimeDir + "/ryoku-shot-clipboard.png");
         captureProc.mode = root._save;
         captureProc.outputPath = root._outPath;
         captureProc.savedPath = saveToFolder ? root._outPath : "";

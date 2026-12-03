@@ -45,6 +45,9 @@ func runPluginSync() error {
 	if live() {
 		loaded := loadedPlugins()
 		for _, d := range bundledPlugins {
+			if d.ID == "hyprbars" {
+				continue // ryoku-hyprbars-init owns this plugin's lifecycle
+			}
 			if pluginEnabled(o, d.ID) {
 				continue
 			}
@@ -236,20 +239,8 @@ func pluginBlocks(o Overrides) []pluginBlock {
 		out = append(out, typedBlock("dynamic-cursors", opts, ""))
 	}
 
-	if hb := p.Hyprbars; hb.Enabled {
-		opts := []string{
-			"enabled = true",
-			fmt.Sprintf("bar_height = %d", hb.Height),
-			fmt.Sprintf("bar_text_size = %d", hb.TextSize),
-			fmt.Sprintf("bar_blur = %t", hb.Blur),
-		}
-		var extra string
-		if hb.Buttons {
-			extra = "    hl.plugin.hyprbars.add_button({ bg_color = \"rgb(ff5f57)\", fg_color = \"rgb(ffffff)\", size = 12, icon = \"\u00d7\", action = \"hyprctl dispatch killactive\" })\n" +
-				"    hl.plugin.hyprbars.add_button({ bg_color = \"rgb(28c840)\", fg_color = \"rgb(ffffff)\", size = 12, icon = \"+\", action = \"hyprctl dispatch fullscreen 1\" })\n"
-		}
-		out = append(out, typedBlock("hyprbars", opts, extra))
-	}
+	// Hyprbars is managed by ryoku-hyprbars-init, which owns Ryoku's three window
+	// controls. The generic plugin config must not add a second set of buttons.
 
 	if ib := p.Imgborders; ib.Enabled {
 		opts := []string{

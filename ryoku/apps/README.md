@@ -81,7 +81,7 @@ A shell *surface* is a fourth thing and does not live here. `ryoshot` and
 Every one of them launches behind a lock:
 
 ```
-flock -n -o /tmp/<name>.lock qs -c <name>
+ryoku-runtime-flock <name>.lock qs -c <name>
 ```
 
 `-n` fails immediately while the lock is held, so a second launch dies instead of

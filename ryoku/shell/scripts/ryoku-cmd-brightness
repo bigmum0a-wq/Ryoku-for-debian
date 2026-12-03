@@ -48,7 +48,7 @@ if command -v ddcutil >/dev/null 2>&1; then
     # every bus each time. Plugging in or out changes the key, so the cache
     # refreshes exactly on hotplug; it lives in the runtime dir, so a logout
     # clears it too.
-    cache_dir="${XDG_RUNTIME_DIR:-/tmp}/ryoku-brightness-ddc"
+    cache_dir="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-brightness-ddc"
     key="$(printf '%s\n' "${externals[@]}" | LC_ALL=C sort | tr -d '\n')"
     cache="$cache_dir/$(printf '%s' "$key" | cksum | cut -d' ' -f1)"
     mkdir -p "$cache_dir" 2>/dev/null || true

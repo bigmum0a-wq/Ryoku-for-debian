@@ -50,7 +50,7 @@ func TestReadBrightnessFractionIsLinear(t *testing.T) {
 
 func TestBacklightLevelRoundTrip(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 
 	saveBacklight(4200)
 	b, err := os.ReadFile(backlightLevelPath())
@@ -84,7 +84,7 @@ func TestBacklightRestoreIgnoresUnusableState(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
-			t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+			t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 			if c.file != "" {
 				if err := os.MkdirAll(filepath.Dir(backlightLevelPath()), 0o755); err != nil {
 					t.Fatal(err)
@@ -108,7 +108,7 @@ func TestBacklightRestoreIgnoresUnusableState(t *testing.T) {
 
 func TestBacklightRestoreSkipsWhenAlreadyApplied(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	saveBacklight(3000)
 	// The kernel/boot already landed on the saved level: no write, so a device
 	// without a writable brightness node is not fought over.
@@ -124,7 +124,7 @@ func TestBacklightRestoreSkipsWhenAlreadyApplied(t *testing.T) {
 
 func TestIdleDimDoesNotReplaceOrRestoreSavedBrightness(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	saveBacklight(8000)
 

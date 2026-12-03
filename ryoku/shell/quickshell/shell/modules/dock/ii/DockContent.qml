@@ -24,9 +24,11 @@ Item {
     id: root
 
     signal togglePinRequested
+    signal launchpadToggleRequested
 
     property var currentScreen: null
     property bool isPinned: false
+    property bool launchpadOpen: false
     property bool dockRevealed: false
     property bool dockWindowVisible: true
 
@@ -2410,6 +2412,13 @@ Item {
                     orderKey: "overview"
                 });
                 seenOrderKeys["overview"] = true;
+            } else if (entry === "launchpad") {
+                result.push({
+                    type: "action",
+                    actionId: "launchpad",
+                    orderKey: "launchpad"
+                });
+                seenOrderKeys["launchpad"] = true;
             } else if (entry === "media" && root.showMedia) {
                 result.push({
                     type: "media",
@@ -2569,7 +2578,7 @@ Item {
                 targetIndex = result.length;
                 while (targetIndex > 0) {
                     var item = result[targetIndex - 1];
-                    if (item.type === "action" && (item.actionId === "trash" || item.actionId === "overview" || item.actionId === "pin")) {
+                    if (item.type === "action" && (item.actionId === "trash" || item.actionId === "overview" || item.actionId === "launchpad" || item.actionId === "pin")) {
                         targetIndex--;
                     } else {
                         break;
@@ -2608,7 +2617,7 @@ Item {
                 fileTargetIndex = result.length;
                 while (fileTargetIndex > 0) {
                     var fitem = result[fileTargetIndex - 1];
-                    if (fitem.type === "action" && (fitem.actionId === "trash" || fitem.actionId === "overview" || fitem.actionId === "pin")) {
+                    if (fitem.type === "action" && (fitem.actionId === "trash" || fitem.actionId === "overview" || fitem.actionId === "launchpad" || fitem.actionId === "pin")) {
                         fileTargetIndex--;
                     } else {
                         break;
@@ -2634,6 +2643,7 @@ Item {
                 if (item.type === "action"
                         && (item.actionId === "trash"
                             || item.actionId === "overview"
+                            || item.actionId === "launchpad"
                             || item.actionId === "pin")) {
                     sportsTargetIndex--;
                 } else {
@@ -2658,6 +2668,7 @@ Item {
                 if (item.type === "action"
                         && (item.actionId === "trash"
                             || item.actionId === "overview"
+                            || item.actionId === "launchpad"
                             || item.actionId === "pin")) {
                     phoneTargetIndex--;
                 } else {
@@ -2686,6 +2697,7 @@ Item {
                     if (item.type === "action"
                             && (item.actionId === "trash"
                                 || item.actionId === "overview"
+                                || item.actionId === "launchpad"
                                 || item.actionId === "pin")) {
                         livePreviewTargetIndex--;
                     } else {
@@ -2704,7 +2716,7 @@ Item {
             while (index > 0) {
                 const item = result[index - 1];
                 if (item.type === "action"
-                        && (item.actionId === "trash" || item.actionId === "overview" || item.actionId === "pin"))
+                        && (item.actionId === "trash" || item.actionId === "overview" || item.actionId === "launchpad" || item.actionId === "pin"))
                     index--;
                 else
                     break;
@@ -2725,6 +2737,13 @@ Item {
         if (root.widgetStackMembers.length > 0 && !seenOrderKeys["widgetStack"]) {
             result.splice(trailingInsertIndex(), 0, { type: "widgetStack", orderKey: "widgetStack" });
             seenOrderKeys["widgetStack"] = true;
+        }
+
+        // The all-apps entry is part of the desktop, not an optional per-user
+        // pin. Older saved orders get it without rewriting their preferences.
+        if (!seenOrderKeys["launchpad"]) {
+            result.push({ type: "action", actionId: "launchpad", orderKey: "launchpad" });
+            seenOrderKeys["launchpad"] = true;
         }
 
         if (Config.options?.dock?.smartGrouping) {
@@ -2851,7 +2870,7 @@ Item {
             return 99;
         var t = item.type;
 
-        if (t === "action" && item.actionId === "overview")
+        if (t === "action" && (item.actionId === "overview" || item.actionId === "launchpad"))
             return 1;
         if (t === "action" && item.actionId === "pin")
             return 2;
@@ -2881,7 +2900,7 @@ Item {
 
         if (id.match(/(firefox|chrome|chromium|edge|brave|librewolf|vivaldi|opera|waterfox|tor|safari|thorium|zen)/))
             return 10;
-        if (t === "file" || id.match(/(dolphin|nautilus|thunar|pcmanfm|nemo|caja|kitty|alacritty|konsole|wezterm|foot|terminal|files)/))
+        if (t === "file" || id.match(/(nautilus|thunar|pcmanfm|nemo|caja|kitty|alacritty|wezterm|foot|terminal|files)/))
             return 20;
         if (id.match(/(code|vscode|vscodium|idea|intellij|pycharm|webstorm|neovim|nvim|vim|emacs|sublime|notepadqq|kate|kwrite|gedit|geany|zed)/))
             return 30;
@@ -3582,12 +3601,15 @@ Item {
                         const symbol = String(Config.options?.dock?.overviewButton?.symbol ?? "").trim();
                         return symbol.length > 0 ? symbol : "apps";
                     }
+                    case "launchpad":
+                        return "apps";
                     default:
                         return "drag_indicator";
                     }
                 }
                 toggledSymbolName: actionItemRoot._itemData.actionId === "pin" ? "bookmark" : ""
                 toggled: actionItemRoot._itemData.actionId === "pin" ? root.isPinned
+                    : actionItemRoot._itemData.actionId === "launchpad" ? root.launchpadOpen
                     : actionItemRoot._itemData.actionId === "overview" && GlobalStates.overviewSurfaceOpen
                 normalShape: actionItemRoot._itemData.actionId === "overview" ? MaterialShape.Shape.SoftBurst : MaterialShape.Shape.Pill
                 activeShape: actionItemRoot._itemData.actionId === "overview" ? MaterialShape.Shape.SoftBurst : MaterialShape.Shape.Cookie9Sided
@@ -3601,6 +3623,8 @@ Item {
                         RyokuUi.Spawn.runApp(["xdg-open", "trash:///"], { label: "trash" });
                     else if (actionItemRoot._itemData.actionId === "overview")
                         GlobalStates.toggleOverview();
+                    else if (actionItemRoot._itemData.actionId === "launchpad")
+                        root.launchpadToggleRequested();
                 }
                 customImageSource: actionItemRoot._itemData.actionId === "trash" ? ("file://" + Directories.assetsPath + "/icons/" + (Appearance.m3colors.darkmode ? "macos-trash-dark.png" : "macos-trash.png")) : ""
                 // The overview button's look (Settings → Dock → Overview button).

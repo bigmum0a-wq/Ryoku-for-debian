@@ -184,7 +184,6 @@ var wayfireBuiltinRules = []wayfireBuiltinRule{
 	{key: "system_pavucontrol", condition: `app_id is "pavucontrol"`, floating: true},
 	{key: "system_network", condition: `app_id is "nm-connection-editor"`, floating: true},
 	{key: "system_bluetooth", condition: `app_id is "blueman-manager"`, floating: true},
-	{key: "system_polkit_kde", condition: `app_id is "org.kde.polkit-kde-authentication-agent-1"`, floating: true},
 	{key: "system_portal_gtk", condition: `app_id is "xdg-desktop-portal-gtk"`, floating: true},
 	{key: "system_polkit", condition: `app_id is "hyprpolkitagent"`, floating: true},
 

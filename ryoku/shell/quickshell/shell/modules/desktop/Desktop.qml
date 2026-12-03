@@ -365,14 +365,8 @@ Scope {
         widgetMenuLoader.active = true;
     }
     function newDesktopFolder(x, y) {
-        const folderId = StageShortcuts.DesktopShortcuts.newFolder(
-            root.monitorName, "", x, y);
-        if (!folderId)
-            return;
-        Qt.callLater(() => {
-            if (desktopIcons.item)
-                desktopIcons.item.openContext(folderId, x, y, "rename");
-        });
+        StageShortcuts.DesktopShortcuts.newDirectory(
+            root.monitorName, "", x, y, root.width, root.height);
     }
     // Outside Edit Mode Customize keeps its lightweight floating sheet. Inside
     // the mode the drawer owns this content and retargets in place.

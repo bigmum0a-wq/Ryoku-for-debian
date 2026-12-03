@@ -39,6 +39,9 @@ Item {
     id: root
 
     property string screenName: ""
+    property bool appUninstallContextOpen: false
+    property var appUninstallContextEntry: null
+    property point appUninstallContextPosition: Qt.point(0, 0)
     // Where the drag ghost lives: an ancestor that is not clipped by the
     // panel's reveal, so the ghost can follow the pointer out over the card.
     property Item ghostParent: null
@@ -644,8 +647,6 @@ Item {
             DesktopShortcuts.add(root.screenName, [app], point.x, point.y, "",
                 screen?.width ?? grid.area.screenWidth, screen?.height ?? grid.area.screenHeight);
         }
-        if (DesktopShortcuts.hidden)
-            DesktopShortcuts.setHidden(false);
     }
 
     readonly property bool lockTab: GlobalStates.editLockPreview
@@ -791,6 +792,20 @@ Item {
     function toGhost(sceneX, sceneY) {
         const host = root.ghostParent ?? root;
         return host.mapFromItem(null, sceneX, sceneY);
+    }
+
+    function openAppContext(entry, sceneX, sceneY) {
+        if (!entry || !entry.id)
+            return;
+        root.appUninstallContextEntry = {
+            id: String(entry.id),
+            type: "app",
+            name: String(entry.name || entry.id),
+            icon: String(entry.icon || AppSearch.guessIcon(entry.id)),
+            path: String(entry.path || "")
+        };
+        root.appUninstallContextPosition = root.toGhost(sceneX, sceneY);
+        root.appUninstallContextOpen = true;
     }
 
     function beginGhost(metadata, sceneX, sceneY) {
@@ -1384,6 +1399,13 @@ Item {
                         enabled: Persistent.ready && !Persistent.blockWrites
                         onTapped: desktopAppList.toggle(appRow.modelData.id ?? "")
                     }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: event => {
+                            const point = appRow.mapToItem(null, event.position.x, event.position.y);
+                            root.openAppContext(appRow.modelData, point.x, point.y);
+                        }
+                    }
                     Keys.onPressed: event => {
                         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                             || event.key === Qt.Key_Space) && !event.isAutoRepeat) {
@@ -1749,6 +1771,7 @@ Item {
                 model: root.dockItems
 
                 delegate: EditPanelRow {
+                    id: dockAppRow
                     required property var modelData
                     required property int index
                     width: appList.width
@@ -1757,6 +1780,16 @@ Item {
                     iconSource: ShellServices.Dock.iconFor(modelData.appId ?? "")
                     title: modelData.name ?? modelData.appId
                     trailingKind: modelData.pinned === true ? "check" : "add"
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: event => {
+                            const point = dockAppRow.mapToItem(null, event.position.x, event.position.y);
+                            root.openAppContext({
+                                id: dockAppRow.modelData.appId, name: dockAppRow.modelData.name,
+                                icon: ShellServices.Dock.iconFor(dockAppRow.modelData.appId ?? "")
+                            }, point.x, point.y);
+                        }
+                    }
                     onActivated: ShellServices.Dock.togglePin(modelData.appId ?? "")
                 }
             }
@@ -1838,6 +1871,7 @@ Item {
                 }
 
                 delegate: EditPanelRow {
+                    id: homeAppRow
                     required property var modelData
                     required property int index
                     width: appsList.width
@@ -1848,6 +1882,13 @@ Item {
                     subtitle: modelData.genericName || modelData.comment || ""
                     trailingKind: modelData.onScreen ? "check" : "add"
                     valueText: modelData.onScreen ? Translation.tr("On home") : ""
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: event => {
+                            const point = homeAppRow.mapToItem(null, event.position.x, event.position.y);
+                            root.openAppContext(homeAppRow.modelData, point.x, point.y);
+                        }
+                    }
                     draggable: true
                     dragOwner: appsList
                     onActivated: root.toggleAppOnHomeScreenRequested(modelData.id ?? "")
@@ -1937,12 +1978,20 @@ Item {
                     model: Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay)
 
                     delegate: EditPanelRow {
+                        id: pairAppRow
                         required property var modelData
                         required property int index
                         width: pairAppList.width
                         iconSource: Quickshell.iconPath(AppSearch.guessIcon(modelData.id ?? ""), "image-missing")
                         title: modelData.name ?? modelData.id
                         trailingKind: modelData.id === pairRoot.firstAppId || modelData.id === pairRoot.secondAppId ? "check" : "add"
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: event => {
+                                const point = pairAppRow.mapToItem(null, event.position.x, event.position.y);
+                                root.openAppContext(pairAppRow.modelData, point.x, point.y);
+                            }
+                        }
                         onActivated: {
                             if (!pairRoot.firstAppId) {
                                 pairRoot.firstAppId = modelData.id;
@@ -2033,6 +2082,7 @@ Item {
                     model: Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay)
 
                     delegate: EditPanelRow {
+                        id: folderAppRow
                         required property var modelData
                         required property int index
                         width: folderAppList.width
@@ -2040,6 +2090,13 @@ Item {
                         title: modelData.name ?? modelData.id
                         readonly property bool isSelected: folderRoot.selectedApps.indexOf(modelData.id) !== -1
                         trailingKind: isSelected ? "check" : "none"
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: event => {
+                                const point = folderAppRow.mapToItem(null, event.position.x, event.position.y);
+                                root.openAppContext(folderAppRow.modelData, point.x, point.y);
+                            }
+                        }
                         onActivated: {
                             const list = folderRoot.selectedApps.slice();
                             const idx = list.indexOf(modelData.id);
@@ -2229,6 +2286,21 @@ Item {
                     implicitHeight: 8
                 }
             }
+        }
+    }
+
+    Loader {
+        id: appUninstallContext
+        parent: root.ghostParent ?? root
+        anchors.fill: parent
+        z: 110
+        active: root.appUninstallContextOpen
+        sourceComponent: DesktopShortcutContextDialog {
+            entry: root.appUninstallContextEntry ?? ({})
+            screenName: root.screenName
+            anchorPoint: root.appUninstallContextPosition
+            uninstallOnly: true
+            onCloseRequested: root.appUninstallContextOpen = false
         }
     }
 

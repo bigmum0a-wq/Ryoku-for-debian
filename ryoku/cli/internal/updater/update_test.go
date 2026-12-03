@@ -204,7 +204,7 @@ func TestVoidSnapshotHelperUsesPackageAndServiceSeams(t *testing.T) {
 // publishPrompt/awaitAnswer = the Hub consent back-channel. publish clears
 // stale answers, run-state carries the prompt, awaitAnswer reads + consumes.
 func TestPromptAnswerRoundTrip(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	progress.begin(pkgSteps) // a prompt is only ever raised inside a run
 	t.Cleanup(progress.idle)
 

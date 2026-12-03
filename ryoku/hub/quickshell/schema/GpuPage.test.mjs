@@ -10,15 +10,18 @@ const context = {};
 vm.createContext(context);
 vm.runInContext(source, context);
 
-const options = available => Array.from(context.graphicsModeOptions(available));
+const options = (performance, passthrough) =>
+    Array.from(context.graphicsModeOptions(performance, passthrough));
 const modeRow = context.rows.find(row => row.label === "Graphics mode");
 
 test("Performance is absent when the GPU policy marks it unavailable", () => {
-    assert.deepEqual(options(false), ["Hybrid", "Passthrough"]);
+    assert.deepEqual(options(false, true), ["Hybrid", "Passthrough"]);
     assert.match(modeRow.gate, /ryoku-gpu status --json/);
     assert.match(modeRow.unavailable, /MUX.+discrete/i);
 });
 
 test("Performance remains available on a panel-safe topology", () => {
-    assert.deepEqual(options(true), ["Hybrid", "Performance", "Passthrough"]);
+    assert.deepEqual(options(true, true), ["Hybrid", "Performance", "Passthrough"]);
+    assert.deepEqual(options(true, false), ["Hybrid", "Performance"]);
+    assert.deepEqual(options(false, false), ["Hybrid"]);
 });

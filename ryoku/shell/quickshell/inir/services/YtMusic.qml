@@ -2067,11 +2067,12 @@ print("")
     }
 
     // Use a short, guaranteed-existing path for the mpv IPC socket to avoid unix socket length issues
-    property string ipcSocket: "/tmp/qs-ytmusic-mpv.sock"
+    property string ipcSocket: Quickshell.env("XDG_RUNTIME_DIR")
+        ? Quickshell.env("XDG_RUNTIME_DIR") + "/qs-ytmusic-mpv.sock" : ""
 
     Process {
         id: _stopProc
-        command: ["/bin/sh", "-c", "rm -f " + root.ipcSocket]
+        command: ["rm", "-f", root.ipcSocket]
     }
 
     // Kill any orphaned mpv instances that use our IPC socket.

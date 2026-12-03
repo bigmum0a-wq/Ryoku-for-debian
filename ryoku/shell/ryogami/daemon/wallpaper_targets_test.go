@@ -10,7 +10,7 @@ import (
 
 func twoOutputDesk(t *testing.T, general string) {
 	t.Helper()
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	cfgDir := filepath.Join(t.TempDir(), "config")
 	t.Setenv("XDG_CONFIG_HOME", cfgDir)
 	if err := os.MkdirAll(filepath.Join(cfgDir, "ryoku"), 0o755); err != nil {

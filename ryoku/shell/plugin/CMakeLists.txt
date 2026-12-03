@@ -52,8 +52,7 @@ target_link_libraries(ryoku-blobs PRIVATE Qt6::Quick Qt6::Multimedia Threads::Th
 # folder. The module is then relocatable: copy the directory onto any QML import
 # path and it loads, with no shared lib to find elsewhere.
 set_target_properties(ryoku-blobs ryoku-blobsplugin PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Ryoku/Blobs")
-set_target_properties(ryoku-blobsplugin PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Ryoku/Blobs"
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH ON)
 
@@ -70,8 +69,7 @@ qt_add_qml_module(ryoku-spatial3d
 target_link_libraries(ryoku-spatial3d PRIVATE Qt6::Concurrent Qt6::Quick Qt6::Quick3D)
 
 set_target_properties(ryoku-spatial3d ryoku-spatial3dplugin PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Ryoku/Spatial3D")
-set_target_properties(ryoku-spatial3dplugin PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Ryoku/Spatial3D"
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH ON)
 

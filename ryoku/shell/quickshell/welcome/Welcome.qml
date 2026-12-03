@@ -20,7 +20,7 @@ Rectangle {
     property real arrival: 0
     readonly property int lastStep: steps.length - 1
     readonly property string socketPath:
-        (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
     readonly property var steps: [
         { label: I18n.tr("Hello"), next: I18n.tr("Show me around") },
         { label: I18n.tr("Your bar"), next: I18n.tr("Make it mine") },

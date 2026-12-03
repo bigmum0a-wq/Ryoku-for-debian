@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+runtime_dir="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}"
 lock_script="${RYOKU_QYLOCK_LOCK_SCRIPT:-$HOME/.local/share/quickshell-lockscreen/lock.sh}"
 
 command -v flock >/dev/null 2>&1 || {

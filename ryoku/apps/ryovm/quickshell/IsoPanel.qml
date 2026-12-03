@@ -9,7 +9,7 @@ import "Singletons"
 
 // The NEW lane's ISO right pane. The old modal ImportDialog dissolves into this
 // sheet in the hero: build a machine from any local ISO, off-catalogue, the full
-// QEMU reach. Fields: name, path (mono, with BROWSE via the zenity/kdialog
+// QEMU reach. Fields: name, path (mono, with BROWSE via Zenity
 // fallback), guest type (which doubles as the brand-logo slug), CREATE.
 Item {
     id: pane
@@ -172,10 +172,10 @@ Item {
         font.capitalization: Font.AllUppercase
     }
 
-    // the zenity/kdialog file picker survives verbatim.
+    // Use the standalone Zenity picker without relying on KDE dialog tools.
     Process {
         id: pickProc
-        command: ["sh", "-c", "zenity --file-selection --title='Select an ISO' --file-filter='ISO images | *.iso *.ISO *.img' --file-filter='All files | *' 2>/dev/null || kdialog --getopenfilename \"$HOME\" '*.iso *.ISO *.img|ISO images' 2>/dev/null"]
+        command: ["zenity", "--file-selection", "--title=Select an ISO", "--file-filter=ISO images | *.iso *.ISO *.img", "--file-filter=All files | *"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var p = this.text.trim();

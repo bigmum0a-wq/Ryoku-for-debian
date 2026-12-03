@@ -190,7 +190,7 @@ GuideTab {
         return rounded;
     }
 
-    readonly property string ryogamiSock: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryogami.sock"
+    readonly property string ryogamiSock: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryogami.sock" : ""
 
     Socket {
         id: wallpaperFeed

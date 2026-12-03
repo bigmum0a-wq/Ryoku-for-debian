@@ -31,7 +31,7 @@ func startDaemon(t *testing.T) *testDaemon {
 	t.Helper()
 	root := t.TempDir()
 	runtime := filepath.Join(root, "run")
-	if err := os.MkdirAll(runtime, 0o755); err != nil {
+	if err := os.MkdirAll(runtime, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(root, "ryogami-test-bin")

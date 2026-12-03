@@ -32,7 +32,8 @@ Item {
     property bool performanceAvailable: true
     property string performanceReason: ""
     property string performanceRoute: ""
-    readonly property var modeOptions: GpuSchema.graphicsModeOptions(pg.performanceAvailable)
+    readonly property var modeOptions: GpuSchema.graphicsModeOptions(
+        pg.performanceAvailable, !!(pg.caps && pg.caps.host && pg.caps.passthrough))
     property string planText: ""
     property bool planning: false
     property bool enabling: false
@@ -120,6 +121,12 @@ Item {
     }
 
     readonly property string ptText: {
+        if (pg.capsLoaded && pg.caps.verdict === "incapable") {
+            var blockers = (pg.caps.checks || []).filter(check => check.level === "fail");
+            if (blockers.length > 0)
+                return I18n.tr(blockers[0].hint || blockers[0].value);
+            return I18n.tr("This machine does not meet the hardware requirements for GPU passthrough.");
+        }
         if (pg.ptUnavailable)
             return pg.ptPackagesReason !== "" ? I18n.tr(pg.ptPackagesReason) : I18n.tr("GPU passthrough is not available on this system.");
         switch (pg.caps.verdict) {
@@ -187,6 +194,8 @@ Item {
     function setMode(m) {
         if (m === "performance" && !pg.performanceAvailable)
             return;
+        if (m === "passthrough" && !(pg.caps && pg.caps.host && pg.caps.passthrough))
+            return;
         pg.modeWarn = "";
         modeSetProc.command = ["ryoku-hub", "gpu", "mode", "set", m];
         modeSetProc.running = true;
@@ -228,13 +237,13 @@ Item {
         presetSaveProc.running = true;
     }
     function reviewEnable() {
-        if (!pg.ptPackagesLoaded || !pg.ptPackagesAvailable)
+        if (!pg.ptPackagesLoaded || !pg.ptPackagesAvailable || pg.caps.verdict === "incapable")
             return;
         planProc.command = ["ryoku-hub", "gpu", "apply", "enable", "--dry-run"];
         planProc.running = true;
     }
     function enableInTerminal() {
-        if (!pg.ptPackagesLoaded || !pg.ptPackagesAvailable)
+        if (!pg.ptPackagesLoaded || !pg.ptPackagesAvailable || pg.caps.verdict === "incapable")
             return;
         Spawn.runApp(["kitty", "--class", "ryoku-gpu", "-e", "sh", "-c",
             "ryoku-hub gpu apply enable; echo; read -n1 -rsp 'Done. Press any key to close…'; echo"], { label: "kitty" });
@@ -1169,9 +1178,10 @@ done
                             onAct: pg.act(["ryoku-hub", "gpu", "apply", "disable"])
                         }
                         Btn {
-                            visible: pg.caps.enabled !== true && (pg.ptUnavailable || pg.caps.verdict !== "incapable") && !pg.planning && !pg.enabling
-                            text: pg.ptUnavailable ? I18n.tr("Passthrough unavailable") : I18n.tr("Review changes")
-                            armed: pg.ptPackagesLoaded && pg.ptPackagesAvailable
+                            visible: pg.caps.enabled !== true && pg.caps.verdict !== "incapable"
+                                && pg.ptPackagesLoaded && pg.ptPackagesAvailable && !pg.planning && !pg.enabling
+                            text: I18n.tr("Review changes")
+                            armed: true
                             onAct: pg.reviewEnable()
                         }
 

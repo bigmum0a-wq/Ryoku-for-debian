@@ -89,7 +89,7 @@ func stageHome(t *testing.T) string {
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
 	// An empty runtime dir: no ryogami socket, so depthClear/publish fail fast
 	// and harmlessly instead of reaching the live daemon.
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	return home
 }
 
@@ -191,7 +191,12 @@ func TestStageSetEffectAndRyogamiWakeAreManualOnly(t *testing.T) {
 
 func TestStageDepthPublishesRyogamiPixelLock(t *testing.T) {
 	home := stageHome(t)
-	listener, err := net.Listen("unix", ryogamiSock())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
+	socket, err := ryogamiSock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
 	}

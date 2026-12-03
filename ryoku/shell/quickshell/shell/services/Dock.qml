@@ -320,7 +320,7 @@ Singleton {
     // The daemon's control socket, connected only when there is something to say.
     Socket {
         id: cfgCtl
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
         property string queued: ""
         function flushQueued() {
             if (cfgCtl.queued.length === 0)

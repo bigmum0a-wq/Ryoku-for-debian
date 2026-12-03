@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Serialize all desktop font writers with the color/theme pipeline. Both paths
-# update GTK settings files and kdeglobals, so interleaving them can lose the
-# newest font or palette values.
+# Serialize desktop font writes with the color/theme pipeline so concurrent
+# updates cannot overwrite the newest font values.
 
 if [[ $# -ne 3 || -z "$1" || -z "$2" || ! "$3" =~ ^[1-9][0-9]*$ ]]; then
     echo "usage: sync-system-fonts.sh MAIN_FONT MONO_FONT SIZE" >&2
@@ -77,14 +76,5 @@ replace_line(
     "xsettingsd.conf.",
 )
 PY
-
-if command -v kwriteconfig6 >/dev/null 2>&1; then
-    main_kde="${main_font},${font_size},-1,5,50,0,0,0,0,0,0,0,0,0,0,1"
-    mono_kde="${mono_font},${font_size},-1,5,50,0,0,0,0,0,0,0,0,0,0,1"
-    for key in font menuFont toolBarFont; do
-        kwriteconfig6 --file kdeglobals --group General --key "$key" "$main_kde" || status=1
-    done
-    kwriteconfig6 --file kdeglobals --group General --key fixed "$mono_kde" || status=1
-fi
 
 exit "$status"

@@ -40,7 +40,7 @@ func TestShouldRestoreSelection(t *testing.T) {
 }
 
 func TestRestoreSelectionReadsPayloadFromDisk(t *testing.T) {
-	runtimeDir := t.TempDir()
+	runtimeDir := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtimeDir)
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
 	if err := os.WriteFile(filepath.Join(runtimeDir, "wayland-test"), []byte("socket"), 0o600); err != nil {

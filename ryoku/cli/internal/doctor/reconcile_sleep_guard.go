@@ -3,7 +3,6 @@ package doctor
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"syscall"
 
 	"ryoku-cli/internal/host"
@@ -35,11 +34,11 @@ const (
 // taken right now. A package var so tests drive both verdicts without a
 // live cutover.
 var cutoverLockFree = func() bool {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = os.TempDir()
+	path, err := host.PrivateRuntimePath("ryoku-power-cutover.lock")
+	if err != nil {
+		return false
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "ryoku-power-cutover.lock"),
+	f, err := os.OpenFile(path,
 		os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return false

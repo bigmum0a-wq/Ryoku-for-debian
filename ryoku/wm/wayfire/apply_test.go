@@ -428,7 +428,7 @@ command_shell_launcher = ryoku-shell launcher
 binding_shell_launcher = <super> KEY_SPACE
 command_shell_ask = ryoku-shell ask
 binding_shell_ask = <alt> KEY_SPACE
-command_shell_rashin = ryoku-summon Rashin flock -n -o /tmp/rashin-app.lock rashin-app
+command_shell_rashin = ryoku-summon Rashin ryoku-runtime-flock rashin-app.lock rashin-app
 binding_shell_rashin = <super> <alt> KEY_SPACE
 command_shell_cheatsheet = ryoku-shell cheatsheet
 binding_shell_cheatsheet = <super> KEY_K
@@ -442,7 +442,7 @@ command_shell_wallpaper = ryogami wallpaper ui
 binding_shell_wallpaper = <super> KEY_W
 command_shell_wallpaper_random = ryogami wallpaper random
 binding_shell_wallpaper_random = <super> <shift> KEY_W
-command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" flock -n -o /tmp/ryovm.lock qs -c ryovm
+command_shell_ryovm = ryoku-summon ryovm env QML_IMPORT_PATH="$HOME/.local/lib/qt6/qml" QML2_IMPORT_PATH="$HOME/.local/lib/qt6/qml" ryoku-runtime-flock ryovm.lock qs -c ryovm
 binding_shell_ryovm = <super> <shift> KEY_V
 command_shell_clipboard = ryoku-shell clipboard
 binding_shell_clipboard = <super> KEY_V

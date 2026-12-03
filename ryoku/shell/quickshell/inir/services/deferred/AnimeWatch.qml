@@ -58,7 +58,7 @@ Singleton {
 
     readonly property string _runsHome: {
         const value = Quickshell.env("XDG_RUNTIME_DIR")
-        return (value && value.length > 0 ? value : "/tmp") + "/inir-anime"
+        return value && value.length > 0 ? value + "/inir-anime" : ""
     }
 
     readonly property string progressPath: Directories.stateUserPath + "/anime-watch-progress.json"
@@ -337,6 +337,10 @@ Singleton {
     }
 
     function _start(args: var, expect: string): void {
+        if (root._runsHome.length === 0) {
+            root.error = "Private session storage is unavailable"
+            return
+        }
         const token = String(Date.now())
         root.runDir = root._runsHome + "/" + token
         root.error = ""

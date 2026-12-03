@@ -2768,10 +2768,9 @@ _KB_TERMINALS = [
     "alacritty",
     "wezterm",
     "ghostty",
-    "konsole",
     "gnome-terminal",
 ]
-_KB_FILE_MANAGERS = ["dolphin", "nautilus", "thunar", "nemo", "pcmanfm", "ranger"]
+_KB_FILE_MANAGERS = ["nautilus", "thunar", "nemo", "pcmanfm", "ranger"]
 _KB_BROWSERS = ["firefox", "zen-browser", "chromium", "brave", "vivaldi"]
 
 

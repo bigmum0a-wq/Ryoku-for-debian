@@ -129,7 +129,7 @@ func TestDispatchControlErrors(t *testing.T) {
 // marker left behind by a killed locker is stale and cleared, so a crash does
 // not report a locked screen that is really open.
 func TestLockStatus(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	t.Setenv("XDG_SESSION_ID", "test")
 	oldRunning, oldProof := lockProcessRunning, lockProofValid
 	lockProcessRunning = func() bool { return false }

@@ -66,8 +66,6 @@ Singleton {
         // File managers
         "org.gnome.Nautilus": "org.gnome.Nautilus",
         "nautilus": "org.gnome.Nautilus",
-        "dolphin": "system-file-manager",
-        "org.kde.dolphin": "system-file-manager",
         "thunar": "org.xfce.thunar",
         "Thunar": "org.xfce.thunar",
         "pcmanfm": "system-file-manager",
@@ -78,7 +76,6 @@ Singleton {
         "pavucontrol-qt": "pavucontrol",
         "pavucontrol": "multimedia-volume-control",
         "gnome-control-center": "org.gnome.Settings",
-        "systemsettings": "systemsettings",
         
         // Office
         "wps": "wps-office2019-kprometheus",

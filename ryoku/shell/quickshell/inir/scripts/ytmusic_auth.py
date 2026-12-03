@@ -13,6 +13,7 @@ import os
 import shutil
 import glob
 import time
+import tempfile
 
 def get_base_dir():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -222,8 +223,17 @@ def extract_firefox_direct(profile_dir, output_path):
     # freshest cookies (incl. ones YouTube just rotated in) in the write-ahead log; an immutable
     # read of the bare .sqlite would miss them. Opening a normal copy merges the WAL → latest state,
     # and also sidesteps the live-DB lock.
-    tmp = f"/tmp/inir-ytcookies-{int(time.time())}-{os.getpid()}"
-    os.makedirs(tmp, exist_ok=True)
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not os.path.isabs(runtime) or os.path.islink(runtime):
+        return False, "Private XDG_RUNTIME_DIR is unavailable"
+    try:
+        runtime_info = os.stat(runtime, follow_symlinks=False)
+    except OSError:
+        return False, "Private XDG_RUNTIME_DIR is unavailable"
+    if (not os.path.isdir(runtime) or runtime_info.st_uid != os.getuid()
+            or runtime_info.st_mode & 0o077):
+        return False, "XDG_RUNTIME_DIR is not private to the current user"
+    tmp = tempfile.mkdtemp(prefix="inir-ytcookies-", dir=runtime)
     try:
         for ext in ("", "-wal", "-shm"):
             src = db + ext

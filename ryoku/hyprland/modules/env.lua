@@ -90,13 +90,13 @@ end
 
 -- Session-scoped GTK theme (never written globally to dconf/gsettings)
 hl.env("GTK_THEME", "adw-gtk3-dark")
+-- Disable GTK's default client-side titlebars. Custom titlebars are still
+-- handled by the guard's empty button layout and CSS suppression rules.
+hl.env("GTK_CSD", "0")
 
--- Suppress GTK3/GTK4 Client-Side Decoration (CSD) titlebar buttons session-wide.
--- hyprbars draws the unified Ryoku titlebar instead; we don't want duplicates.
--- GTK_DECORATION_LAYOUT=: means "no decoration buttons" (empty left and right lists).
--- This is a process-environment override: it only takes effect inside this Wayland
--- session and never touches ~/.config/gtk-*/settings.ini or dconf/gsettings.
-hl.env("GTK_DECORATION_LAYOUT", ":")
+-- GTK reads gtk-decoration-layout from GtkSettings, not from a process
+-- environment variable. ryoku-session-guard applies the per-session setting
+-- and CSS before the shell starts; do not set an ineffective environment key.
 
 -- Shared QML modules (Ryoku.Ui, Ryoku.PluginKit, Ryoku.Blobs) live in
 -- /usr/lib/qt6/qml on an installed system, which Qt finds on its own. A

@@ -23,6 +23,7 @@ wheel:x:10:alice
 alice:x:1000:
 bob:x:1001:
 input:x:97:alice,bob
+video:x:44:alice,bob
 kvm:x:992:bob
 docker:x:991:
 `
@@ -94,7 +95,7 @@ func TestPermissionMappingSkipsMissingGroups(t *testing.T) {
 		}
 	}
 	devices, _ := userPermission("devices")
-	if got := existingPermissionGroups(devices, groups); !reflect.DeepEqual(got, []string{"input"}) {
+	if got := existingPermissionGroups(devices, groups); !reflect.DeepEqual(got, []string{"video"}) {
 		t.Fatalf("device groups = %#v", got)
 	}
 	virtualization, _ := userPermission("virtualization")

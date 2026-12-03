@@ -166,6 +166,23 @@ func TestHostAndPassthroughSelection(t *testing.T) {
 	}
 }
 
+func TestOVMFPresentFindsDebianFirmwarePath(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "usr/share/OVMF/OVMF_CODE_4M.fd", "firmware")
+	if !ovmfPresent(root) {
+		t.Fatal("OVMF_CODE_4M.fd in Debian's /usr/share/OVMF path was not detected")
+	}
+}
+
+func TestPassthroughHardwareRequiresSeparateHostAndGuestGPUs(t *testing.T) {
+	if reason := passthroughHardwareReason(Capability{Host: &GPU{}}); reason == "" {
+		t.Fatal("single-GPU host was treated as passthrough-capable")
+	}
+	if reason := passthroughHardwareReason(Capability{Host: &GPU{}, Passthrough: &GPU{}}); reason != "" {
+		t.Fatalf("two-GPU host was rejected: %s", reason)
+	}
+}
+
 func TestSysfsReaders(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "proc/cpuinfo", "vendor_id\t: AuthenticAMD\nflags\t\t: fpu vme svm lahf_lm\n")

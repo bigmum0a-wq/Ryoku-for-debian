@@ -58,9 +58,13 @@ func main() {
 }
 
 func sendLine(line string) (string, error) {
-	conn, err := net.DialTimeout("unix", socketPath(), 2*time.Second)
+	sock, err := socketPath()
 	if err != nil {
-		return "", fmt.Errorf("daemon not reachable at %s (is `ryogami` running?)", socketPath())
+		return "", err
+	}
+	conn, err := net.DialTimeout("unix", sock, 2*time.Second)
+	if err != nil {
+		return "", fmt.Errorf("daemon not reachable at %s (is `ryogami` running?)", sock)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
@@ -77,9 +81,13 @@ func sendLine(line string) (string, error) {
 // sendRPC sends one JSON request and returns the reply's result payload; the
 // daemon's error replies surface as Go errors.
 func sendRPC(method string, params map[string]interface{}) (map[string]interface{}, error) {
-	conn, err := net.DialTimeout("unix", socketPath(), 2*time.Second)
+	sock, err := socketPath()
 	if err != nil {
-		return nil, fmt.Errorf("daemon not reachable at %s (is `ryogami` running?)", socketPath())
+		return nil, err
+	}
+	conn, err := net.DialTimeout("unix", sock, 2*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("daemon not reachable at %s (is `ryogami` running?)", sock)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))

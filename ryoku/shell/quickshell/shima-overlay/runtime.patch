@@ -5284,7 +5284,7 @@
 -    function submit(string) {
 -        root.flow.submit(string)
 -        root.interactionAvailable = false
-+    readonly property string socketPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
++    readonly property string socketPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
 +    function apply(line: string): void {
 +        try {
 +            const next = JSON.parse(line)
@@ -5434,7 +5434,7 @@
 +        id: subscriber
 +        active: true
 +        sourceComponent: Socket {
-+            path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryogami.sock"
++            path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryogami.sock" : ""
 +            parser: SplitParser { onRead: line => root.apply(line) }
 +            Component.onCompleted: connected = true
 +            onConnectionStateChanged: {

@@ -55,6 +55,11 @@ RUNTIME_DEPS=(
   python3
   gnome-keyring
   libsecret-1-0
+  # Fingerprint daemon and PAM module are installed for Ryoku's optional setup.
+  # Debian's PAM profile defaults to no, so installing packages doesn't enroll
+  # a finger or enable fingerprint login by itself.
+  fprintd
+  libpam-fprintd
   x11-xserver-utils
   libglib2.0-bin
   dbus-user-session
@@ -62,7 +67,6 @@ RUNTIME_DEPS=(
   papirus-icon-theme
   pamu2fcfg
   libpam-u2f
-  kdeconnect
   librsvg2-bin
   curl
   gnupg

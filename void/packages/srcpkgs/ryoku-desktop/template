@@ -30,7 +30,6 @@ depends="
  ryoku-cursors
  ryoku-cursor-material
  quickshell
- syntax-highlighting
  brightnessctl
  playerctl
  yt-dlp

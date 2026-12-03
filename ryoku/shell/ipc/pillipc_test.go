@@ -42,7 +42,7 @@ func startPillServer(t *testing.T, reply string) (func() string, func()) {
 // an "ok" ack means the pill handled the command, so the daemon skips the qs
 // client entirely.
 func TestPillSocketCallAck(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	get, stop := startPillServer(t, "ok\n")
 	defer stop()
 	if !pillSocketCall("openSurface eDP-1 sidebar-left") {
@@ -56,7 +56,7 @@ func TestPillSocketCallAck(t *testing.T) {
 // a non-ok answer (unknown command on the pill side) must fail so the caller
 // falls back to the qs client.
 func TestPillSocketCallErrAck(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	_, stop := startPillServer(t, "err\n")
 	defer stop()
 	if pillSocketCall("bogus") {
@@ -66,7 +66,7 @@ func TestPillSocketCallErrAck(t *testing.T) {
 
 // no socket (pill down or restarting) must fail so the caller falls back.
 func TestPillSocketCallNoServer(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	if pillSocketCall("openSurface eDP-1 sidebar-left") {
 		t.Fatal("pillSocketCall = true with no server, want false")
 	}
@@ -74,7 +74,7 @@ func TestPillSocketCallNoServer(t *testing.T) {
 
 // pillIpc must use the socket when it is up, and drop empty args from the line.
 func TestPillIpcPrefersSocket(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	get, stop := startPillServer(t, "ok\n")
 	defer stop()
 	if got := pillIpc("openSurface", "eDP-1", "sidebar-left"); got != "ok" {
@@ -92,7 +92,7 @@ func TestPillIpcPrefersSocket(t *testing.T) {
 }
 
 func BenchmarkPillSocketCall(b *testing.B) {
-	b.Setenv("XDG_RUNTIME_DIR", b.TempDir())
+	b.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(b))
 	ln, err := net.Listen("unix", pillSockPath())
 	if err != nil {
 		b.Fatal(err)

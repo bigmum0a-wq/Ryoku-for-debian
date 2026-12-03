@@ -142,25 +142,38 @@ Item {
         id: sessionActivityProc
         running: true
         command: [
-            "bash", "-c",
-            "emit_active() { " +
-            "v=$(loginctl show-session \"$XDG_SESSION_ID\" -p Active --value 2>/dev/null) || return 1; " +
-            "case \"$v\" in yes|no) printf '%s\\n' \"$v\";; *) return 1;; esac; }; " +
-            "probe() { emit_active || printf 'unknown\\n'; }; " +
-            "(dbus-monitor --system \"type='signal',sender='org.freedesktop.login1'," +
-            "path_namespace='/org/freedesktop/login1/session'," +
-            "interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'," +
-            "arg0='org.freedesktop.login1.Session'\" 2>/dev/null | " +
-            "while IFS= read -r line; do case \"$line\" in *PropertiesChanged*) probe;; esac; done) & " +
-            "monitor=$!; trap 'kill \"$monitor\" 2>/dev/null || true' EXIT; " +
-            "while kill -0 \"$monitor\" 2>/dev/null; do probe; sleep 0.5; done; wait \"$monitor\"; exit 1"
+            "dbus-monitor", "--system",
+            "type='signal',sender='org.freedesktop.login1',path_namespace='/org/freedesktop/login1/session',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',arg0='org.freedesktop.login1.Session'"
         ]
         stdout: SplitParser {
-            onRead: (line) => shim.applySessionActivity(line)
+            onRead: (line) => {
+                if (line.includes("PropertiesChanged") && !sessionActivityProbe.running)
+                    sessionActivityProbe.running = true;
+            }
         }
         onExited: () => {
             shim.applySessionActivity("no");
             sessionActivityRestart.restart();
+        }
+    }
+
+    // Probe once at startup, then only when logind reports a session change.
+    // Keeping dbus-monitor as the direct child also means QML teardown cannot
+    // orphan a shell pipeline and its polling descendants.
+    Process {
+        id: sessionActivityProbe
+        running: true
+        command: [
+            "loginctl", "show-session", Quickshell.env("XDG_SESSION_ID") || "",
+            "-p", "Active", "--value"
+        ]
+        stdout: StdioCollector {
+            id: sessionActivityCollector
+            onStreamFinished: shim.applySessionActivity(sessionActivityCollector.text)
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                shim.applySessionActivity("unknown");
         }
     }
 

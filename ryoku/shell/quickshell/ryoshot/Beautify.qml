@@ -20,13 +20,16 @@ Item {
 
     property string srcPath: ""
     property string bgImagePath: ""
+    property string runtimeTempDir: ""
 
     signal copyRequested(string path)
     signal saveRequested(string path)
     signal pickImageRequested()
     signal closeRequested()
 
-    readonly property string exportTmp: "/tmp/ryoshot-beautified.png"
+    readonly property string tempNonce: String(Date.now()) + "-" + Math.floor(Math.random() * 1000000)
+    readonly property string exportTmp: runtimeTempDir.length > 0
+        ? runtimeTempDir + "/ryoku-ryoshot-beautified-" + tempNonce + ".png" : ""
 
     readonly property color vermilion: Theme.accent
     readonly property color bright: Theme.ink
@@ -123,8 +126,13 @@ Item {
     // grab the composition to `path`. HD (opt-in) reroutes through the GPU
     // upscaler first: waifu2x doubles the resolution with no denoise so text edges
     // stay crisp. A missing tool or an already-large shot falls back to the grab.
-    readonly property string rawTmp: "/tmp/ryoshot-beautified-raw.png"
+    readonly property string rawTmp: runtimeTempDir.length > 0
+        ? runtimeTempDir + "/ryoku-ryoshot-beautified-raw-" + tempNonce + ".png" : ""
     function exportStage(path, cb) {
+        if (!path || path.length === 0 || (beautify.hd && beautify.rawTmp.length === 0)) {
+            if (cb) cb(false);
+            return;
+        }
         beautify.busy = true;
         function done(ok) { beautify.busy = false; if (cb) cb(ok); }
         var target = beautify.hd ? beautify.rawTmp : path;

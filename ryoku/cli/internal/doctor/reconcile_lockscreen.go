@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
@@ -192,12 +193,12 @@ func stagedLockerPath() string {
 }
 
 func stageLockscreen(installer string) ([]byte, error) {
-	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
-	if runtimeDir == "" {
-		runtimeDir = os.TempDir()
+	lockPath, err := host.PrivateRuntimePath("ryoku-power-cutover.lock")
+	if err != nil {
+		return nil, err
 	}
 	cutoverLock, err := os.OpenFile(
-		filepath.Join(runtimeDir, "ryoku-power-cutover.lock"),
+		lockPath,
 		os.O_CREATE|os.O_RDWR, 0o600,
 	)
 	if err != nil {

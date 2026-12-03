@@ -232,8 +232,8 @@ Item {
     property string runSnapshotReason: ""
     readonly property bool snapshotsSupported: pg.runSnapshotsKnown ? pg.runSnapshotsSupported : Updates.snapshotsSupported
     readonly property string snapshotReason: pg.runSnapshotsKnown ? pg.runSnapshotReason : Updates.snapshotReason
-    readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-update.json"
-    readonly property string answerPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-update-answer"
+    readonly property string statePath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-update.json" : ""
+    readonly property string answerPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-update-answer" : ""
     readonly property string defaultLogPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/ryoku/update-log.txt"
 
     // ── the Hub's side of a run ─────────────────────────────────────────────

@@ -135,7 +135,7 @@ func TestUnlockInvalidatesSecureMarkerBeforeLogin1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	bin := t.TempDir()
 	client := t.TempDir()
 	unlockBody, err := os.ReadFile(unlock)
@@ -200,7 +200,7 @@ rm -f "$XDG_RUNTIME_DIR/qylock.$XDG_SESSION_ID.locked"
 }
 
 func TestLockProofRequiresSelectedSessionAndGeneration(t *testing.T) {
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	t.Setenv("XDG_SESSION_ID", "session-a")
 	token := "aaaaaaaaaaaaaaaa"
@@ -270,7 +270,7 @@ func TestLockProofRequiresSelectedSessionAndGeneration(t *testing.T) {
 }
 
 func TestInvalidProofCleanupCannotDeleteRecoveredClientProof(t *testing.T) {
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	t.Setenv("XDG_SESSION_ID", "session-a")
 	oldToken := "aaaaaaaaaaaaaaaa"
@@ -333,7 +333,7 @@ func TestLockProofRejectsDelayedPublisherFromPreviousGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	invoke := func(action, token string) error {
 		cmd := exec.Command(proof, action, token, "test")
 		cmd.Env = append(os.Environ(), "XDG_RUNTIME_DIR="+run)
@@ -362,7 +362,7 @@ func TestLockProofRejectsDelayedPublisherFromPreviousGeneration(t *testing.T) {
 // when the launcher merely starts.
 func TestLockSessionWaitsForMarker(t *testing.T) {
 	home := t.TempDir()
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	old := lockWait
@@ -397,7 +397,7 @@ func TestLockSessionWaitsForMarker(t *testing.T) {
 // becomes compositor-secure.
 func TestLockSessionClearsStaleMarkerAndReportsTimeout(t *testing.T) {
 	home := t.TempDir()
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	old := lockWait
@@ -429,7 +429,7 @@ func TestLockSessionClearsStaleMarkerAndReportsTimeout(t *testing.T) {
 }
 
 func TestLockRetryDoesNotStartAnotherLiveClient(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	starts := 0
 	setLockSeams(t, func() bool { return starts > 0 }, func(int) error {
 		starts++
@@ -473,7 +473,7 @@ func TestLockWrapperRecoversWithBoundedCrashBackoff(t *testing.T) {
 	run := func(t *testing.T, lifetime string, failures int, timeout time.Duration, wantStarts int, wantTimeout bool) {
 		t.Helper()
 		bin := t.TempDir()
-		runtimeDir := t.TempDir()
+		runtimeDir := testPrivateRuntimeDir(t)
 		home := t.TempDir()
 		count := filepath.Join(runtimeDir, "count")
 		quickshell := `#!/bin/sh
@@ -545,7 +545,7 @@ exit 17
 }
 
 func TestEnsureSessionLockedSerializesConcurrentCallers(t *testing.T) {
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 
 	var alive atomic.Bool
@@ -587,7 +587,7 @@ func TestEnsureSessionLockedSerializesConcurrentCallers(t *testing.T) {
 }
 
 func TestEnsureSessionLockedRejectsMarkerFromExitedClient(t *testing.T) {
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	setLockSeams(t, func() bool { return false }, func(int) error {
 		return os.WriteFile(lockMarker(), nil, 0o600)
@@ -603,7 +603,7 @@ func TestEnsureSessionLockedRejectsMarkerFromExitedClient(t *testing.T) {
 }
 
 func TestEnsureSessionLockedAcceptsSecureLockAfterCallerWaited(t *testing.T) {
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", run)
 	t.Setenv("XDG_SESSION_ID", "test")
 	if err := os.WriteFile(lockMarker(), nil, 0o600); err != nil {
@@ -625,7 +625,7 @@ func TestLockLauncherFlockLeavesActiveMarkerUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	home := t.TempDir()
 	starts := filepath.Join(run, "starts")
 	ready := filepath.Join(run, "ready")
@@ -702,7 +702,7 @@ func TestLockLauncherWinnerClearsStaleMarkerBeforeQuickshell(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
-	run := t.TempDir()
+	run := testPrivateRuntimeDir(t)
 	home := t.TempDir()
 	observed := filepath.Join(run, "marker-cleared")
 	for name, body := range map[string]string{

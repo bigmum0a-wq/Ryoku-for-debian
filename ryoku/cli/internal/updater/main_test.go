@@ -14,6 +14,9 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		panic(err)
+	}
 	os.Setenv("XDG_RUNTIME_DIR", dir)
 	os.Setenv("XDG_STATE_HOME", dir)
 	os.Setenv("RYOKU_UPDATE_UI", "")

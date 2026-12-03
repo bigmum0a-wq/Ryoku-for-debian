@@ -348,6 +348,16 @@ func toolingMissing(t tooling) []string {
 	return m
 }
 
+// passthroughHardwareReason gates the GPU-passthrough stack before package
+// checks or installation. The host needs a display GPU plus a separate GPU
+// that can be handed to the VM.
+func passthroughHardwareReason(c Capability) string {
+	if c.Host == nil || c.Passthrough == nil {
+		return "GPU passthrough needs two graphics GPUs: one for the host and a separate one for the virtual machine."
+	}
+	return ""
+}
+
 func hostLabel(host *GPU) string {
 	if host == nil {
 		return "the other GPU"
@@ -398,6 +408,8 @@ func detectCapability() (Capability, error) {
 	in.inLibvirtGroup = userInGroup("libvirt")
 	return buildCapability(in), nil
 }
+
+var gpuCapabilityProbe = detectCapability
 
 // userInGroup: is this process actually a member of the named group? lets us
 // tell a freshly-enabled passthrough (group added but the session predates it)
@@ -576,6 +588,8 @@ func ovmfPresent(root string) bool {
 		"usr/share/edk2/x64/OVMF_CODE.4m.fd",
 		"usr/share/edk2/x64/OVMF_CODE.fd",
 		"usr/share/edk2-ovmf/x64/OVMF_CODE.fd",
+		"usr/share/OVMF/OVMF_CODE_4M.fd",
+		"usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
 		"usr/share/OVMF/OVMF_CODE.fd",
 	} {
 		if fileExists(filepath.Join(root, p)) {

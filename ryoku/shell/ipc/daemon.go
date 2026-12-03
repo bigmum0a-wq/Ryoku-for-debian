@@ -276,7 +276,10 @@ func runDaemon() error {
 	// The provider (not this daemon) binds to the live compositor. Its opaque
 	// per-session instance handle is the only thing the take-over needs.
 	wmc := wm.Open()
-	path := sockPath()
+	path, err := sockPath()
+	if err != nil {
+		return err
+	}
 	if c, err := net.DialTimeout("unix", path, 300*time.Millisecond); err == nil {
 		c.Close()
 		// Take over only a provably stale incumbent: one bound to a different
@@ -299,7 +302,9 @@ func runDaemon() error {
 	if err != nil {
 		return err
 	}
-	_ = os.Remove(path)
+	if err := removeStaleUnixSocket(path); err != nil {
+		return err
+	}
 	// The control socket drives session-scoped actions; keep it owner-only so a
 	// second local user can't connect. net.Listen would otherwise leave it at
 	// the ambient umask (0755 at the usual 022 -> unconnectable by others, but
@@ -310,6 +315,11 @@ func runDaemon() error {
 	syscall.Umask(old)
 	if err != nil {
 		return err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		_ = ln.Close()
+		_ = os.Remove(path)
+		return fmt.Errorf("secure shell socket permissions: %w", err)
 	}
 
 	d := &daemon{
@@ -359,6 +369,27 @@ func runDaemon() error {
 		}
 		go d.handle(conn)
 	}
+}
+
+func removeStaleUnixSocket(path string) error {
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect existing shell socket: %w", err)
+	}
+	if info.Mode()&os.ModeSocket == 0 {
+		return fmt.Errorf("refusing to replace non-socket path %s", path)
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) != os.Geteuid() {
+		return fmt.Errorf("refusing to replace a socket not owned by the current user")
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("remove stale shell socket: %w", err)
+	}
+	return nil
 }
 
 // shouldTakeOver reports whether a daemon starting now should displace the
@@ -481,6 +512,7 @@ func (d *daemon) bootstrap() {
 	d.startPolkit()
 	d.startUpdates()
 	go d.paintWorker()
+	go seedLivePoster()
 	d.startStage()
 	go d.watchRyogami()
 	go d.watchMatugenKnobs()
@@ -1748,7 +1780,7 @@ func (d *daemon) dispatch(line string) string {
 		if args[1] != "light" && args[1] != "dark" {
 			return "err gtk: mode must be light or dark"
 		}
-		matugenReload(args[1], d.kdePaletteEmitter())
+		matugenReload(args[1])
 		return "ok"
 	case "reload":
 		return d.reload()

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+umask 077
 
 image=${1:-}
 requested=${2:-auto}
@@ -123,8 +124,12 @@ esac
 # browser/game text and colored glyphs lose strokes under hard binarization.
 work_image="$image"
 tmp_image=""
-if command -v magick >/dev/null 2>&1 && (( img_h > 0 && img_h < 140 )); then
-  tmp_image="${TMPDIR:-/tmp}/inir-ocr-${BASHPID:-$$}.png"
+runtime_dir=${XDG_RUNTIME_DIR:-}
+if [[ "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" ]] \
+    && command -v magick >/dev/null 2>&1 && (( img_h > 0 && img_h < 140 )); then
+  tmp_image="$(mktemp "$runtime_dir/inir-ocr-XXXXXXXX.png")" || tmp_image=""
+fi
+if [[ -n "$tmp_image" ]]; then
   if magick "$image" -filter Lanczos -resize 200% -colorspace Gray -contrast-stretch 0x4% -sharpen 0x0.55 "$tmp_image" 2>/dev/null; then
     work_image="$tmp_image"
   else

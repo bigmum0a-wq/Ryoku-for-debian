@@ -121,7 +121,7 @@ var conflictBlockerPkgs = []string{
 // user daemons the Ryoku shell replaces (notifications, bar, wallpaper, idle,
 // rival shell services). disabled at install, never uninstalled.
 var softConflictUnits = []string{
-	"dunst.service", "mako.service", "swaync.service", "fnott.service",
+	"dunst.service", "swaync.service", "fnott.service",
 	"waybar.service", "polybar.service", "eww.service", "ironbar.service",
 	"swww.service", "swww-daemon.service", "hyprpaper.service", "wpaperd.service",
 	"swayidle.service", "swayosd.service",

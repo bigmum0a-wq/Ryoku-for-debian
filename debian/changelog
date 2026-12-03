@@ -1,3 +1,19 @@
+ryoku (1.2.4-8-4) trixie; urgency=high
+
+  * Gate GPU passthrough on two GPUs, recognize Debian OVMF/libvirt packages, and report unavailable passthrough components accurately.
+  * Re-encode live wallpapers before playback and retain the still image if optimization fails.
+  * Package XDG Desktop discovery, persistent visibility filters, and source-verified application removal.
+  * Correct ShellCheck findings and validate private runtime directories before setting permissions.
+  * Refuse release tags that do not match the changelog or committed release inputs.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Wed, 02 Dec 2026 09:34:35 +0000
+
+ryoku (1.2.4-8-3) trixie; urgency=high
+
+  * Gate hyprsunset on both a Ryoku session and a live Hyprland instance.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 30 Nov 2026 21:46:43 +0000
+
 ryoku (1.2.4-8-2) trixie; urgency=high
 
   * Build Hyprbars for the installed Hyprland when no matching plugin is packaged.

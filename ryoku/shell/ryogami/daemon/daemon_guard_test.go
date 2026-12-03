@@ -12,9 +12,12 @@ import (
 // wallpaper over the running one and dies with the terminal, leaving the
 // picker with no daemon at all.
 func TestRunDaemonRefusesWhileLive(t *testing.T) {
-	runtime := t.TempDir()
+	runtime := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", runtime)
-	sock := socketPath()
+	sock, err := socketPath()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	ln, err := net.Listen("unix", sock)
 	if err != nil {

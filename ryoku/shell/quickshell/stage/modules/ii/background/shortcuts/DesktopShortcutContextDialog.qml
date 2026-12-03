@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import stage.services
@@ -13,9 +14,18 @@ ItemContextDialog {
     id: root
     required property var entry
     required property string screenName
+    property bool uninstallOnly: false
     property string page: ""
     property string memberId: ""
     property string pendingAction: ""
+    property var uninstallTarget: root.entry
+    property var uninstallSource: null
+    property var uninstallPlan: null
+    property string uninstallError: ""
+    property bool uninstallSourceBusy: false
+    property bool uninstallSourceChecked: false
+    property bool uninstallBusy: false
+    property bool movePathBusy: false
     // >1 when the menu was opened on an icon inside a multi-selection: the
     // destructive action then speaks for the whole set, the rest for the
     // clicked entry alone.
@@ -29,6 +39,164 @@ ItemContextDialog {
     readonly property var member: (entry.apps ?? []).find(app => app.id === memberId) ?? null
     readonly property var otherFolders: DesktopShortcuts.folders(root.screenName)
         .filter(folder => folder.id !== root.entry.id)
+
+    function resolveUninstallSource() {
+        root.uninstallSource = null;
+        root.uninstallPlan = null;
+        root.uninstallError = "";
+        root.uninstallSourceChecked = false;
+        if (root.uninstallTarget?.type !== "app") {
+            root.uninstallSourceChecked = true;
+            return;
+        }
+        if (uninstallSourceProc.running)
+            uninstallSourceProc.running = false;
+        root.uninstallSourceBusy = true;
+        uninstallSourceProc.command = ["ryoku-app-source", "resolve", root.uninstallTarget.id,
+            String(root.uninstallTarget.path || "")];
+        uninstallSourceProc.running = true;
+    }
+
+    function uninstallSourceSignature() {
+        if (!root.uninstallSource?.available)
+            return "";
+        return JSON.stringify({
+            source: root.uninstallSource.source,
+            identifier: root.uninstallSource.identifier,
+            manager: root.uninstallSource.manager,
+            scope: root.uninstallSource.scope,
+            installation: root.uninstallSource.installation,
+            desktopFile: root.uninstallSource.desktopFile,
+            payload: root.uninstallSource.payload,
+            iconFile: root.uninstallSource.iconFile
+        });
+    }
+
+    function previewUninstall() {
+        root.page = "uninstall";
+        root.uninstallPlan = null;
+        root.uninstallError = "";
+        root.uninstallBusy = true;
+        uninstallPlanProc.command = ["ryoku-app-source", "plan", root.uninstallTarget.id,
+            String(root.uninstallTarget.path || ""), root.uninstallSourceSignature()];
+        uninstallPlanProc.running = true;
+    }
+
+    function confirmUninstall() {
+        if (!root.uninstallSource?.available || root.uninstallBusy)
+            return;
+        root.uninstallBusy = true;
+        root.uninstallError = "";
+        uninstallProc.command = ["ryoku-app-source", "remove", root.uninstallTarget.id,
+            String(root.uninstallTarget.path || ""), root.uninstallSourceSignature()];
+        uninstallProc.running = true;
+    }
+
+    Component.onCompleted: root.resolveUninstallSource()
+    onEntryChanged: {
+        root.uninstallTarget = root.entry;
+        root.resolveUninstallSource();
+    }
+
+    Process {
+        id: uninstallSourceProc
+        stdout: StdioCollector { id: uninstallSourceOut }
+        stderr: StdioCollector { id: uninstallSourceErr }
+        onExited: (code, exitStatus) => {
+            void exitStatus;
+            root.uninstallSourceBusy = false;
+            root.uninstallSourceChecked = true;
+            try {
+                root.uninstallSource = JSON.parse(uninstallSourceOut.text.trim());
+            } catch (error) {
+                root.uninstallSource = { available: false,
+                    reason: uninstallSourceErr.text.trim() || Translation.tr("Application source could not be checked.") };
+            }
+        }
+    }
+
+    Process {
+        id: uninstallPlanProc
+        stdout: StdioCollector { id: uninstallPlanOut }
+        stderr: StdioCollector { id: uninstallPlanErr }
+        onExited: (code, exitStatus) => {
+            void exitStatus;
+            root.uninstallBusy = false;
+            try {
+                root.uninstallPlan = JSON.parse(uninstallPlanOut.text.trim());
+                if (code !== 0 || root.uninstallPlan.available !== true)
+                    root.uninstallError = root.uninstallPlan.reason || uninstallPlanErr.text.trim()
+                        || Translation.tr("The package manager could not prepare a removal preview.");
+            } catch (error) {
+                root.uninstallError = uninstallPlanErr.text.trim()
+                    || Translation.tr("The package manager could not prepare a removal preview.");
+            }
+        }
+    }
+
+    Process {
+        id: uninstallProc
+        stdout: StdioCollector { id: uninstallOut }
+        stderr: StdioCollector { id: uninstallErr }
+        onExited: (code, exitStatus) => {
+            void exitStatus;
+            root.uninstallBusy = false;
+            if (code === 0) {
+                root.confirmAction("uninstall", Translation.tr("Uninstalled"));
+                copiedDismiss.restart();
+                return;
+            }
+            try {
+                const result = JSON.parse(uninstallOut.text.trim());
+                root.uninstallError = result.reason || uninstallErr.text.trim()
+                    || Translation.tr("The application could not be removed.");
+            } catch (error) {
+                root.uninstallError = uninstallErr.text.trim()
+                    || Translation.tr("The application could not be removed.");
+            }
+        }
+    }
+
+    Process {
+        id: moveDestinationProc
+        stdout: StdioCollector { id: moveDestinationOut }
+        stderr: StdioCollector { id: moveDestinationErr }
+        onExited: (code, exitStatus) => {
+            void exitStatus;
+            if (code !== 0) {
+                root.movePathBusy = false;
+                if (code !== 1 && moveDestinationErr.text.trim())
+                    Quickshell.execDetached(["notify-send", "-a", "Ryoku", "-i", "dialog-error",
+                        Translation.tr("Move failed"), moveDestinationErr.text.trim()]);
+                return;
+            }
+            const destination = moveDestinationOut.text.trim();
+            if (!destination) {
+                root.movePathBusy = false;
+                return;
+            }
+            moveItemProc.command = ["/usr/bin/python3", DesktopShortcuts.desktopShortcutHelper,
+                "--move-item", String(root.entry.path), destination];
+            moveItemProc.running = true;
+        }
+    }
+
+    Process {
+        id: moveItemProc
+        stderr: StdioCollector { id: moveItemErr }
+        onExited: (code, exitStatus) => {
+            void exitStatus;
+            root.movePathBusy = false;
+            if (code === 0) {
+                DesktopShortcuts.remove(root.screenName, root.entry.id);
+                root.dismiss();
+                return;
+            }
+            const message = moveItemErr.text.trim() || Translation.tr("Could not move this item.");
+            Quickshell.execDetached(["notify-send", "-a", "Ryoku", "-i", "dialog-error",
+                Translation.tr("Move failed"), message]);
+        }
+    }
 
     title: entry.name || entry.id || ""
     subtitle: root.selectionCount > 1 ? Translation.tr("%1 items selected").arg(String(root.selectionCount))
@@ -50,11 +218,21 @@ ItemContextDialog {
         const target = root.entry.path;
         if (!target)
             return;
-        if (root.entry.type === "directory")
-            Spawn.runApp(["xdg-open", target], { label: "folder" });
-        else
-            Spawn.runApp(["xdg-open", target.substring(0, target.lastIndexOf("/") + 1) || "/"], { label: "folder" });
+        const slash = target.lastIndexOf("/");
+        const parent = slash > 0 ? target.substring(0, slash) : "/";
+        Spawn.runApp(["xdg-open", parent], { label: "file-manager" });
         root.dismiss();
+    }
+    function chooseMoveDestination() {
+        if (!root.writable || root.movePathBusy
+            || !["file", "directory"].includes(root.entry.type) || !root.entry.path)
+            return;
+        const slash = root.entry.path.lastIndexOf("/");
+        const parent = slash > 0 ? root.entry.path.substring(0, slash + 1) : "/";
+        root.movePathBusy = true;
+        moveDestinationProc.command = ["zenity", "--modal", "--file-selection", "--directory",
+            "--title=" + Translation.tr("Move to"), "--filename=" + parent];
+        moveDestinationProc.running = true;
     }
     // A copy answers in place before the menu goes: the row fills, its icon
     // turns into a check and its label says so, long enough to be read.
@@ -76,7 +254,14 @@ ItemContextDialog {
         root.copyText(root.entry.type === "url" ? target
             : "file://" + encodeURI(target).replace(/#/g, "%23").replace(/\?/g, "%3F"));
     }
-    actions: [
+    actions: root.uninstallOnly ? [
+        { id: "uninstall", text: Translation.tr("Uninstall application"), icon: "delete_forever",
+            submenu: true, destructive: true, visible: entry.type === "app"
+                && root.uninstallSourceChecked && root.uninstallSource?.available === true },
+        { id: "uninstallUnavailable", text: Translation.tr("Uninstall unavailable"), icon: "help_outline",
+            submenu: true, visible: entry.type === "app" && root.uninstallSourceChecked
+                && root.uninstallSource?.available !== true }
+    ].filter(action => action.visible !== false) : [
         { id: "open", text: entry.type === "group"
             ? (entry.stack ? Translation.tr("Open stack") : Translation.tr("Open folder"))
             : Translation.tr("Open"),
@@ -85,17 +270,28 @@ ItemContextDialog {
             ? (entry.stack ? Translation.tr("Rename stack") : Translation.tr("Rename folder"))
             : Translation.tr("Rename shortcut"), icon: "edit", submenu: true, enabled: root.writable },
         { id: "details", text: Translation.tr("Details"), icon: "info", submenu: true },
-        { id: "reveal", text: Translation.tr("Show in folder"), icon: "folder_open",
+        { id: "reveal", text: Translation.tr("More actions in file manager"), icon: "folder_open",
             visible: entry.path !== "" && entry.type !== "url" },
         { id: "copyName", text: Translation.tr("Copy name"), icon: "content_copy", visible: entry.name !== "" },
         { id: "copyPath", text: entry.type === "url" ? Translation.tr("Copy URL") : Translation.tr("Copy path"),
             icon: "content_paste", visible: entry.path !== "" },
         { id: "copyItem", text: Translation.tr("Copy"), icon: "file_copy", visible: entry.path !== "" },
+        { id: "uninstall", text: Translation.tr("Uninstall application"), icon: "delete_forever",
+            submenu: true, destructive: true, visible: entry.type === "app"
+                && root.uninstallSourceChecked && root.uninstallSource?.available === true },
+        { id: "uninstallUnavailable", text: Translation.tr("Uninstall unavailable"), icon: "help_outline",
+            submenu: true, visible: entry.type === "app" && root.uninstallSourceChecked
+                && root.uninstallSource?.available !== true },
         { id: "arrange", text: Translation.tr("Arrange selection"), icon: "align_horizontal_left",
             submenu: true, visible: root.selectionCount > 1, enabled: root.writable },
+        { id: "moveTo", text: Translation.tr("Move to"), icon: "drive_file_move",
+            visible: root.selectionCount === 1 && ["file", "directory"].includes(entry.type)
+                && entry.path !== "",
+            enabled: root.writable && !root.movePathBusy },
         { id: "screen", text: root.selectionCount > 1 ? Translation.tr("Move selection to screen")
             : Translation.tr("Move to screen"), icon: "screen_share",
-            submenu: true, visible: root.otherScreens.length > 0, enabled: root.writable },
+            submenu: true, visible: root.otherScreens.length > 0
+                && !["file", "directory"].includes(entry.type), enabled: root.writable },
         { id: "remove", text: root.selectionCount > 1 ? Translation.tr("Remove selected items")
             : Translation.tr("Remove from desktop"), icon: "remove_circle_outline",
             destructive: true, enabled: root.writable }
@@ -103,7 +299,9 @@ ItemContextDialog {
     pageComponent: page === "rename" ? renamePage : page === "members" ? membersPage
         : page === "add" ? addPage : page === "member" ? memberPage : page === "moveMember" ? moveMemberPage
         : page === "details" ? detailsPage : page === "arrange" ? arrangePage
-        : page === "screen" ? screenPage : null
+        : page === "screen" ? screenPage
+        : page === "uninstall" ? uninstallPage
+        : page === "uninstallUnavailable" ? uninstallUnavailablePage : null
     pageDepth: page === "" ? 0
         : (page === "add" || page === "member" ? 2 : page === "moveMember" ? 3 : 1)
     onBackRequested: root.back()
@@ -126,6 +324,8 @@ ItemContextDialog {
             root.dismiss();
         } else if (actionId === "reveal") {
             root.revealInFolder();
+        } else if (actionId === "moveTo") {
+            root.chooseMoveDestination();
         } else if (actionId === "copyName") {
             root.copyText(root.entry.name || "");
             root.confirmCopy(actionId);
@@ -135,6 +335,10 @@ ItemContextDialog {
         } else if (actionId === "copyItem") {
             root.copyItemReference();
             root.confirmCopy(actionId);
+        } else if (actionId === "uninstall") {
+            root.previewUninstall();
+        } else if (actionId === "uninstallUnavailable") {
+            root.page = "uninstallUnavailable";
         } else {
             root.page = actionId;
         }
@@ -350,6 +554,8 @@ ItemContextDialog {
                     last: index === membersColumn.apps.length - 1
                     onActivated: {
                         root.memberId = modelData.id;
+                        root.uninstallTarget = modelData;
+                        root.resolveUninstallSource();
                         root.page = "member";
                     }
                 }
@@ -402,7 +608,7 @@ ItemContextDialog {
             }
             MenuRow {
                 first: false
-                last: true
+                last: false
                 symbol: "remove_circle_outline"
                 title: Translation.tr("Remove from desktop")
                 destructive: true
@@ -411,6 +617,25 @@ ItemContextDialog {
                     DesktopShortcuts.removeApp(root.screenName, root.memberId);
                     root.page = "members";
                 }
+            }
+            MenuRow {
+                first: false
+                last: false
+                visible: root.uninstallSourceChecked && root.uninstallSource?.available === true
+                symbol: "delete_forever"
+                title: Translation.tr("Uninstall application")
+                subtitle: root.uninstallSource?.label || root.uninstallSource?.identifier || ""
+                destructive: true
+                onActivated: root.previewUninstall()
+            }
+            MenuRow {
+                first: false
+                last: true
+                visible: root.uninstallSourceChecked && root.uninstallSource?.available !== true
+                symbol: "help_outline"
+                title: Translation.tr("Uninstall unavailable")
+                subtitle: root.uninstallSource?.reason || Translation.tr("Application source is unknown")
+                onActivated: root.page = "uninstallUnavailable"
             }
         }
     }
@@ -460,6 +685,96 @@ ItemContextDialog {
                 folderId: root.entry.id
                 refreshKey: root.entry
                 onDone: root.page = "members"
+            }
+        }
+    }
+    Component {
+        id: uninstallPage
+        ColumnLayout {
+            spacing: Tokens.s1
+            PageHeader { title: Translation.tr("Uninstall application") }
+            Text {
+                Layout.fillWidth: true
+                text: root.uninstallBusy && !root.uninstallPlan
+                    ? Translation.tr("Asking the package manager for its removal plan…")
+                    : root.uninstallError
+                visible: text !== ""
+                color: root.uninstallError !== "" ? Tokens.alert : Tokens.inkMuted
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.fSmall
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: root.uninstallPlan !== null && root.uninstallError === ""
+                text: root.uninstallPlan
+                    ? Translation.tr("Source: %1 · %2").arg(root.uninstallPlan.source || "").arg(root.uninstallPlan.identifier || "")
+                    : ""
+                color: Tokens.ink
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.fSmall
+                wrapMode: Text.Wrap
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(240, removalLines.implicitHeight + Tokens.s4 * 2)
+                visible: root.uninstallPlan !== null && root.uninstallError === ""
+                radius: Tokens.radius
+                color: Tokens.paperLift
+                border.width: Tokens.border
+                border.color: Tokens.line
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: Tokens.s3
+                    clip: true
+                    contentWidth: width
+                    contentHeight: removalLines.implicitHeight
+                    Text {
+                        id: removalLines
+                        width: parent.width
+                        text: root.uninstallPlan?.removals?.join("\n") || Translation.tr("The manager will remove %1.").arg(root.uninstallPlan?.identifier || "")
+                        color: Tokens.inkDim
+                        font.family: Tokens.mono
+                        font.pixelSize: Tokens.fTiny
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+            }
+            MenuRow {
+                visible: root.uninstallPlan !== null && root.uninstallError === ""
+                rowEnabled: !root.uninstallBusy
+                destructive: true
+                symbol: "delete_forever"
+                title: root.uninstallBusy ? Translation.tr("Removing…") : Translation.tr("Confirm uninstall")
+                subtitle: Translation.tr("The selected package manager will perform this removal")
+                onActivated: root.confirmUninstall()
+            }
+            MenuRow {
+                symbol: "close"
+                title: Translation.tr("Cancel")
+                subtitle: Translation.tr("Nothing will be removed")
+                onActivated: root.page = ""
+            }
+        }
+    }
+    Component {
+        id: uninstallUnavailablePage
+        ColumnLayout {
+            spacing: Tokens.s1
+            PageHeader { title: Translation.tr("Uninstall unavailable") }
+            Text {
+                Layout.fillWidth: true
+                text: root.uninstallSource?.reason
+                    || Translation.tr("Ryoku could not prove which package manager owns this application.")
+                color: Tokens.inkDim
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.fSmall
+                wrapMode: Text.Wrap
+            }
+            MenuRow {
+                symbol: "check"
+                title: Translation.tr("Back")
+                onActivated: root.page = ""
             }
         }
     }

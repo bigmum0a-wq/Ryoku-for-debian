@@ -93,6 +93,11 @@ func TestMissingPkgs(t *testing.T) {
 }
 
 func TestPassthroughAvailabilityUsesAURGateOnArch(t *testing.T) {
+	oldProbe := gpuCapabilityProbe
+	gpuCapabilityProbe = func() (Capability, error) {
+		return Capability{Host: &GPU{}, Passthrough: &GPU{}, Verdict: "ready"}, nil
+	}
+	t.Cleanup(func() { gpuCapabilityProbe = oldProbe })
 	bin := t.TempDir()
 	host := filepath.Join(bin, "ryoku-host")
 	script := `#!/bin/sh
@@ -124,6 +129,11 @@ exit 0
 }
 
 func TestPassthroughAvailabilityReportsVoidPackageReason(t *testing.T) {
+	oldProbe := gpuCapabilityProbe
+	gpuCapabilityProbe = func() (Capability, error) {
+		return Capability{Host: &GPU{}, Passthrough: &GPU{}, Verdict: "ready"}, nil
+	}
+	t.Cleanup(func() { gpuCapabilityProbe = oldProbe })
 	bin := t.TempDir()
 	host := filepath.Join(bin, "ryoku-host")
 	script := `#!/bin/sh
@@ -161,5 +171,29 @@ exit 0
 	}
 	if err := runGpuApply([]string{"enable", "--dry-run"}); err == nil || err.Error() != got.Reason {
 		t.Fatalf("enable error = %v, want host reason %q", err, got.Reason)
+	}
+}
+
+func TestPassthroughAvailabilityStopsBeforePackagesWithoutSecondGPU(t *testing.T) {
+	oldProbe := gpuCapabilityProbe
+	gpuCapabilityProbe = func() (Capability, error) {
+		return Capability{Host: &GPU{}, Verdict: "incapable"}, nil
+	}
+	t.Cleanup(func() { gpuCapabilityProbe = oldProbe })
+
+	bin := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "host-called")
+	host := filepath.Join(bin, "ryoku-host")
+	if err := os.WriteFile(host, []byte("#!/bin/sh\nprintf called >> "+marker+"\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+
+	got := passthroughAvailability()
+	if got.Available || !strings.Contains(got.Reason, "two graphics GPUs") {
+		t.Fatalf("availability = %#v, want a clear two-GPU blocker", got)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("package checks ran before the hardware gate (stat err %v)", err)
 	}
 }

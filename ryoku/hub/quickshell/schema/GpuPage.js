@@ -4,10 +4,13 @@
 // Descriptions are written by hand; the inventory carries engineering
 // notes, which are not user copy.
 
-function graphicsModeOptions(performanceAvailable) {
-    return performanceAvailable
-        ? ["Hybrid", "Performance", "Passthrough"]
-        : ["Hybrid", "Passthrough"];
+function graphicsModeOptions(performanceAvailable, passthroughAvailable) {
+    var options = ["Hybrid"];
+    if (performanceAvailable)
+        options.push("Performance");
+    if (passthroughAvailable)
+        options.push("Passthrough");
+    return options;
 }
 
 var rows = [

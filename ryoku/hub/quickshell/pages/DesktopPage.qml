@@ -6,6 +6,7 @@ import Ryoku.Ui.Singletons
 import ".."
 import "../schema/DesktopPage.js" as DesktopSchema
 import "../Singletons"
+import stage.modules.common as StageCommon
 
 // Desktop: shell reload, notifications, and the clipboard panel. Rendered
 // through the shared SchemaPage; the ledger and action bar belong to the shell.
@@ -16,6 +17,7 @@ Item {
     readonly property string pTitle: I18n.tr("Desktop")
     readonly property string pEyebrow: I18n.tr("DESKTOP")
     readonly property string pBlurb: I18n.tr("Reload cover") + " · " + I18n.tr("Notifications") + " · " + I18n.tr("Clipboard")
+    readonly property string itemsTab: I18n.tr("Items")
     function focusKey(k) { sp.focusKey(k) }
 
 
@@ -27,6 +29,7 @@ Item {
     property var clipStats: null
     property bool clipBusy: false
     property string clipError: ""
+    property bool clipEraseConfirm: false
 
     function humanBytes(n) {
         if (n < 1024)
@@ -83,6 +86,25 @@ Item {
         pg.clipBusy = true;
         clipPruneProc.running = true;
     }
+    function eraseAllHistory() {
+        if (!pg.clipEraseConfirm) {
+            pg.clipEraseConfirm = true;
+            clipEraseConfirmTimer.restart();
+            return;
+        }
+        clipEraseConfirmTimer.stop();
+        pg.clipEraseConfirm = false;
+        if (pg.clipBusy)
+            return;
+        pg.clipBusy = true;
+        clipEraseProc.running = true;
+    }
+
+    Timer {
+        id: clipEraseConfirmTimer
+        interval: 4000
+        onTriggered: pg.clipEraseConfirm = false
+    }
 
     Component.onCompleted: pg.loadStorage()
 
@@ -136,6 +158,26 @@ Item {
             }
         }
     }
+    Process {
+        id: clipEraseProc
+        command: ["ryoku-hub", "clipboard", "clear-all"]
+        stdout: StdioCollector { id: clipEraseOut }
+        stderr: StdioCollector { id: clipEraseErr }
+        onExited: (code) => {
+            pg.clipBusy = false;
+            if (code !== 0) {
+                pg.clipError = clipEraseErr.text.trim()
+                    || I18n.tr("Couldn't erase the complete clipboard history.");
+                return;
+            }
+            try {
+                pg.clipStats = JSON.parse(clipEraseOut.text.trim());
+                pg.clipError = "";
+            } catch (e) {
+                pg.clipError = I18n.tr("Couldn't read the clipboard size.");
+            }
+        }
+    }
 
     SchemaPage {
         id: sp
@@ -148,6 +190,7 @@ Item {
         eyebrow: pg.pEyebrow
         blurb: pg.pBlurb
         query: pg.hub ? pg.hub.query : ""
+        tailTabs: [pg.itemsTab]
         externalReloadCoverError: pg.hub ? pg.hub.reloadCoverCleanupError : ""
         onEdited: (k, v) => { if (pg.hub) pg.hub.edit(k, v); }
 
@@ -174,6 +217,13 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 divider: true
+                label: I18n.tr("Clipboard privacy")
+                desc: I18n.tr("History is stored in local user files without encryption. Avoid copying secrets. Clear in the panel keeps starred items; Erase all history below removes them too.")
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
                 label: I18n.tr("Prune history")
                 desc: I18n.tr("Drops every item you have not starred. Favorites are never pruned.")
                 controlWidth: 92
@@ -183,6 +233,21 @@ Item {
                     text: I18n.tr("PRUNE")
                     armed: !pg.clipBusy
                     onAct: pg.pruneHistory()
+                }
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
+                label: I18n.tr("Erase all history")
+                desc: I18n.tr("Removes every stored item, including starred entries. It does not change the current clipboard selection.")
+                controlWidth: 120
+                Btn {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: pg.clipEraseConfirm ? I18n.tr("CONFIRM") : I18n.tr("ERASE ALL")
+                    armed: !pg.clipBusy
+                    onAct: pg.eraseAllHistory()
                 }
             }
             SettingRow {
@@ -199,6 +264,64 @@ Item {
                     on: pg.pruneWeekly
                     onToggled: (v) => pg.setPruneWeekly(v)
                 }
+            }
+        }
+
+        SettingCard {
+            width: sp.cardWidth
+            title: I18n.tr("DESKTOP VISIBILITY")
+            visible: sp.tab === pg.itemsTab
+
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                label: I18n.tr("Files and folders")
+                desc: I18n.tr("Hide desktop files and folders while keeping their saved positions")
+                controlWidth: filesAndFolders.implicitWidth
+                Sw {
+                    id: filesAndFolders
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: StageCommon.Config.options.background.desktopIcons.showFilesAndFolders !== false
+                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showFilesAndFolders = v
+                }
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
+                label: I18n.tr("Application shortcuts")
+                desc: I18n.tr("Hide desktop application shortcuts while preserving their layout")
+                controlWidth: applications.implicitWidth
+                Sw {
+                    id: applications
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: StageCommon.Config.options.background.desktopIcons.showApplications !== false
+                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showApplications = v
+                }
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
+                label: I18n.tr("Desktop widgets")
+                desc: I18n.tr("Hide widgets without deleting their settings or positions")
+                controlWidth: widgets.implicitWidth
+                Sw {
+                    id: widgets
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: StageCommon.Config.options.background.desktopIcons.showDesktopWidgets !== false
+                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showDesktopWidgets = v
+                }
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
+                label: I18n.tr("Hidden items stay saved")
+                desc: I18n.tr("Adding items to a hidden category keeps it hidden and shows where to make it visible again")
             }
         }
     }

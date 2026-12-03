@@ -143,7 +143,7 @@ func applyImport(dec decisions) (applyResult, error) {
 	// --- layer tiers: append each app's config into its user-include ----------
 	if included(dec, "kitty") {
 		if p, ok := findConfig(dec.Source, "kitty", "kitty.conf"); ok {
-			body := headerComment("#", ts, dec.Source) + ensureTrailingNL(readFileOr(p))
+			body := headerComment("#", ts, dec.Source) + ensureTrailingNL(kittyImportedConfig(readFileOr(p)))
 			writes = append(writes, layerWrite("kitty", "user.conf", "#", ts, body))
 		}
 	}

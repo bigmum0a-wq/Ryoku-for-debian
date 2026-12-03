@@ -668,11 +668,10 @@ Singleton {
         });
     }
 
-    /// Asks for a preset file (kdialog or zenity, whichever is installed) and imports it.
+	/// Asks for a preset file with Zenity and imports it.
     function pickAndImport(done: var): void {
-        root._job(["bash", "-c", "if command -v kdialog >/dev/null 2>&1; then "
-            + "kdialog --getopenfilename \"$HOME\" '*.json' 2>/dev/null; elif command -v zenity >/dev/null 2>&1; then "
-            + "zenity --file-selection --file-filter='EasyEffects presets | *.json' 2>/dev/null; else exit 3; fi"], (code, text) => {
+		root._job(["bash", "-c", "command -v zenity >/dev/null 2>&1 && "
+			+ "zenity --file-selection --file-filter='EasyEffects presets | *.json' 2>/dev/null || exit 3"], (code, text) => {
             const path = String(text).trim();
             if (code === 3 || path.length === 0) {
                 if (done)

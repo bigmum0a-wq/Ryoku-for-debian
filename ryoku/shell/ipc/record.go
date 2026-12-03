@@ -68,20 +68,20 @@ func (d *daemon) startRecord() {
 }
 
 // recorderRunning reports whether the Ryoku-started GSR capture is live, matching
-// the shell surfaces' own detection: gsr-cli answers on the IPC socket only for
+// the shell surfaces' own detection: the Ryoku wrapper answers on the IPC socket only for
 // the instance the recorder script launched.
 func recorderRunning() bool {
-	return exec.Command("gsr-cli", "-ipc", recordSocketPath(), "status").Run() == nil
+	path, err := recordSocketPath()
+	if err != nil {
+		return false
+	}
+	return exec.Command("ryoku-gsr-cli", "-ipc", path, "status").Run() == nil
 }
 
 // recordSocketPath is the single-recording GSR control socket, shared with the
 // backend script.
-func recordSocketPath() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
-	}
-	return filepath.Join(dir, "ryoku-gsr.sock")
+func recordSocketPath() (string, error) {
+	return runtimeSocketPath("ryoku-gsr.sock")
 }
 
 // runRecord invokes ryoku-cmd-record and returns its trimmed stdout, or "ok" for

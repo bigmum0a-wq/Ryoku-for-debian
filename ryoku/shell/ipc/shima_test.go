@@ -30,7 +30,7 @@ func shimaTestLauncher(t *testing.T) string {
 	os.WriteFile(path, []byte("#!/bin/sh\nprintf '%s\\n' '"+root+"'\n"), 0700)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("NIRI_SOCKET", "/test/niri.sock")
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	return path
 }
 

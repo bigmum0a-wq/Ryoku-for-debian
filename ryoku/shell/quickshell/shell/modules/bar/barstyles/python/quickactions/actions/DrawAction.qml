@@ -624,7 +624,8 @@ Item {
                 accentColor: isHoveredOrHighlighted ? ThemeBackend.surface0 : root.panelBgColor
                 textColor: root.baseTextColor
                 onClicked: {
-                    var outDir = root.picturesDir !== "" ? root.picturesDir : "/tmp";
+                    var outDir = root.picturesDir !== "" ? root.picturesDir : ((Quickshell.env("HOME") || "") + "/Pictures");
+                    if (outDir === "/Pictures") return;
                     Quickshell.execDetached(["mkdir", "-p", outDir]);
                     var outPath = outDir + "/drawing_" + Date.now() + ".png";
                     root.exportDrawing(outPath, function(success) {

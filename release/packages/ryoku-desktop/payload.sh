@@ -76,6 +76,13 @@ EOF
   # Quickshell desktop components, Hub's config nested under hub/.
   install -d "$cfg/quickshell"
   cp -a "$_repo/ryoku/shell/quickshell/." "$cfg/quickshell/"
+  # Shima's pinned upstream patch is an optional installer input, not shell
+  # configuration. Keep it out of the tree materialized into ~/.config.
+  if [[ -d "$cfg/quickshell/shima-overlay" ]]; then
+    install -d "$pkgdir/usr/share/ryoku/shima-overlay"
+    cp -a "$cfg/quickshell/shima-overlay/." "$pkgdir/usr/share/ryoku/shima-overlay/"
+    rm -rf "$cfg/quickshell/shima-overlay"
+  fi
   install -d "$cfg/quickshell/hub"
   cp -a "$_repo/ryoku/hub/quickshell/." "$cfg/quickshell/hub/"
 
@@ -345,6 +352,11 @@ EOF
       install -Dm644 "$_repo/ryoku/shell/systemd/user/$unit" \
         "$pkgdir/usr/lib/systemd/user/$unit"
     done
+    # Package-owned drop-ins remain active even when an older full unit in
+    # ~/.config/systemd/user shadows the packaged ryoku-shell.service.
+    install -Dm644 \
+      "$_repo/release/packages/ryoku-desktop/systemd/user/ryoku-shell.service.d/60-ryoku-session-defaults.conf" \
+      "$pkgdir/usr/lib/systemd/user/ryoku-shell.service.d/60-ryoku-session-defaults.conf"
 
     # Materialized copies let a checkout deploy override packaged units.
     install -dm755 "$cfg/systemd/user"

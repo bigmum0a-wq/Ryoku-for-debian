@@ -12,6 +12,12 @@ func lockFixture(t *testing.T) string {
 	t.Helper()
 	cfg := t.TempDir()
 	bin := t.TempDir()
+	if err := os.Chmod(cfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("USER", "nero")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -92,7 +98,11 @@ func TestSetLockWritesUserPAMFile(t *testing.T) {
 
 func TestPolicyChangeRewritesLock(t *testing.T) {
 	lockFixture(t)
-	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", t.TempDir())
+	pamRoot := t.TempDir()
+	if err := os.Chmod(pamRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", pamRoot)
 	if err := writeAuthFile(authFile{creds: []string{"cred-a"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +122,11 @@ func TestPolicyChangeRewritesLock(t *testing.T) {
 
 func TestMFAModeTurnsLockOffAndRefusesIt(t *testing.T) {
 	lockFixture(t)
-	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", t.TempDir())
+	pamRoot := t.TempDir()
+	if err := os.Chmod(pamRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", pamRoot)
 	if err := writeAuthFile(authFile{creds: []string{"cred-a"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +301,11 @@ func TestMFAPolicyRejectsStaleLockPAM(t *testing.T) {
 
 func TestPolicyChangeRepairsAlteredLockPAM(t *testing.T) {
 	lockFixture(t)
-	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", t.TempDir())
+	pamRoot := t.TempDir()
+	if err := os.Chmod(pamRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", pamRoot)
 	if err := writeAuthFile(authFile{creds: []string{"cred-a"}}); err != nil {
 		t.Fatal(err)
 	}

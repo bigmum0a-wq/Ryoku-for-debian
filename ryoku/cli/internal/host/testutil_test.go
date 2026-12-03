@@ -5,7 +5,17 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"testing"
 )
+
+func privateTestRuntime(t testing.TB) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
 
 type fakeRunner struct {
 	commands []Command

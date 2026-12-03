@@ -63,7 +63,8 @@ void CameraFeed::onFrame(const QVideoFrame& frame) {
     QImage img = frame.toImage();
     if (img.isNull())
         return;
-    m_image = m_mirror ? img.flipped(Qt::Horizontal) : img;
+    // QImage::flipped was added in Qt 6.9; mirrored is available on Debian 13's Qt 6.8.
+    m_image = m_mirror ? img.mirrored(true, false) : img;
     m_dirty = true;
     update();
 }

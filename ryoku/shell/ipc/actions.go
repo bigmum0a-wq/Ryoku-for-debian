@@ -112,11 +112,11 @@ func ipcCallN(config, target, fn string, args ...string) string {
 // component) serves it; the daemon writes a surface command here to skip the
 // `qs ipc call` subprocess on the keybind hot path.
 func pillSockPath() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
+	path, err := runtimeSocketPath("ryoku-pill.sock")
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(dir, "ryoku-pill.sock")
+	return path
 }
 
 // pillSocketCall writes one command line to the pill socket and reports whether
@@ -189,11 +189,15 @@ func lockSessionID() string {
 }
 
 func lockProofPath(suffix string) string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/tmp"
+	sessionID := lockSessionID()
+	if sessionID == "" {
+		return ""
 	}
-	return filepath.Join(dir, "qylock."+lockSessionID()+"."+suffix)
+	path, err := runtimeSocketPath("qylock." + sessionID + "." + suffix)
+	if err != nil {
+		return ""
+	}
+	return path
 }
 
 func lockMarker() string     { return lockProofPath("locked") }

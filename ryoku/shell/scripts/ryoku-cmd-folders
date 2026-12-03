@@ -22,7 +22,7 @@ src=$pap/64x64/places
 
 # Serialise: a burst of palette changes runs one at a time, so the last wins
 # instead of racing on the shared icon-theme setting.
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/ryoku-folders.lock" 2>/dev/null && flock 9 2>/dev/null
+exec 9>"${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-folders.lock" 2>/dev/null && flock 9 2>/dev/null
 
 accent=${1:-}
 if [ -z "$accent" ]; then

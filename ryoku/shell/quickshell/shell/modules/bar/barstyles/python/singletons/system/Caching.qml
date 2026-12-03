@@ -29,8 +29,8 @@ QtObject {
 
     // Ephemeral data in RAM (tmpfs); ryoku's compositor name replaces the
     // upstream's, so a stray "serpantinum" run-dir never shadows this one.
-    readonly property string runDir: (xdgRuntimeDir !== "" ? xdgRuntimeDir : "/tmp") + "/ryoku-python"
-    readonly property string logDir: runDir + "/logs"
+    readonly property string runDir: xdgRuntimeDir !== "" ? xdgRuntimeDir + "/ryoku-python" : ""
+    readonly property string logDir: runDir !== "" ? runDir + "/logs" : ""
 
     readonly property string assetsPath: payloadDir + "/assets"
     readonly property string scriptsPath: payloadDir + "/scripts"
@@ -57,6 +57,7 @@ QtObject {
     }
 
     function getRunDir(widgetName) {
+        if (runDir === "") return "";
         if (!widgetName || widgetName === "serpantinum" || runDir.endsWith("/" + widgetName)) {
             Quickshell.execDetached(["mkdir", "-p", runDir]);
             return runDir;
@@ -67,6 +68,7 @@ QtObject {
     }
 
     function getLogDir(widgetName) {
+        if (logDir === "") return "";
         if (!widgetName || widgetName === "serpantinum" || logDir.endsWith("/" + widgetName)) {
             Quickshell.execDetached(["mkdir", "-p", logDir]);
             return logDir;

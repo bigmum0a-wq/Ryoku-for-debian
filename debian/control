@@ -8,10 +8,20 @@ Build-Depends: debhelper-compat (= 13),
                ninja-build,
                pkgconf,
                qt6-base-dev,
+               qt6-base-private-dev,
                qt6-declarative-dev,
+               qt6-quick3d-dev,
                qt6-shadertools-dev,
+               qt6-multimedia-dev,
                qt6-wayland-dev,
-               libglib2.0-dev
+               libglib2.0-dev,
+               libvulkan-dev,
+               wayland-protocols,
+               libwayland-dev,
+               libavformat-dev,
+               libavcodec-dev,
+               libavutil-dev,
+               libswscale-dev
 Standards-Version: 4.7.0
 Homepage: https://ryoku.dev
 
@@ -24,7 +34,17 @@ Description: Ryoku Desktop Control Plane and Host Abstraction
 
 Package: ryoku-shell
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, quickshell
+Depends: ${shlibs:Depends}, ${misc:Depends}, quickshell,
+         python3-gi,
+         libnotify-bin,
+         zenity,
+         python3-numpy,
+         python3-opencv,
+         qml6-module-qtmultimedia,
+         qml6-module-qtquick-controls,
+         qml6-module-qtquick-layouts,
+         qml6-module-qtquick-effects,
+         qml6-module-qt-labs-folderlistmodel
 Description: Ryoku Desktop Shell IPC and supervision daemon
  Provides the ryoku-shell Go IPC daemon, live wallpaper engine, and shell scripts.
 
@@ -47,6 +67,7 @@ Depends: ${misc:Depends},
          pipewire,
          pipewire-pulse,
          pipewire-audio,
+         libasound2-plugins,
          swaybg,
          fish,
          brightnessctl,
@@ -68,11 +89,14 @@ Depends: ${misc:Depends},
          python3-requests,
          gnome-keyring,
          libsecret-1-0,
+         fprintd,
+         libpam-fprintd,
          x11-xserver-utils,
          libglib2.0-bin,
          dbus-user-session,
          qt6ct,
          papirus-icon-theme,
+         qml6-module-qt5compat-graphicaleffects,
          curl,
          gnupg,
          xdg-desktop-portal,

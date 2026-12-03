@@ -57,9 +57,9 @@ Singleton {
             target="$1"
             desktop_id="$(xdg-mime query default inode/directory 2>/dev/null || true)"
             case "$desktop_id" in
-                ""|kitty-open*|*terminal*|foot*|alacritty*|konsole*|xterm*|wezterm*)
+                ""|kitty-open*|*terminal*|foot*|alacritty*|xterm*|wezterm*)
                     desktop_id=""
-                    for candidate in org.gnome.Nautilus org.kde.dolphin thunar nemo pcmanfm-qt; do
+                    for candidate in org.gnome.Nautilus thunar nemo pcmanfm-qt; do
                         if [ -f "/usr/share/applications/$candidate.desktop" ]; then
                             desktop_id="$candidate"
                             break
@@ -77,6 +77,9 @@ Singleton {
         root.execDetachedArgs([root.bashPath, "-lc", script, "inir-open-directory", target], description)
     }
 
+    // execCmd intentionally accepts shell syntax for user-configured commands.
+    // Keep data from titles, metadata, and other untrusted sources in argv and
+    // call execDetachedArgs directly instead of concatenating it into cmd.
     function execCmd(cmd: string, workingDirectory = ""): void {
         const c = String(cmd ?? "").trim()
         if (c.length === 0) return

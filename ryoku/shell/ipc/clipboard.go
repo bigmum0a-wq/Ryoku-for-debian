@@ -104,6 +104,12 @@ func (d *daemon) startClipboard() {
 		s.clear()
 		return nil, nil
 	})
+	d.registerCall("clipboard.clear-all", func(json.RawMessage) (any, error) {
+		if err := s.clearAll(); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
 	d.registerCall("clipboard.star", func(raw json.RawMessage) (any, error) {
 		var a struct {
 			Entry   uint64 `json:"entry"`
@@ -206,9 +212,9 @@ func (s *clipState) writeData(hash uint64, data []byte) {
 }
 
 // persistLocked writes the entry index atomically. The caller holds s.mu.
-func (s *clipState) persistLocked() {
+func (s *clipState) persistLocked() error {
 	if s.stateDir == "" {
-		return
+		return nil
 	}
 	p := persistedClip{NextID: s.nextID, Entries: make([]persistedEntry, 0, len(s.entries))}
 	if !s.lastPrune.IsZero() {
@@ -223,12 +229,13 @@ func (s *clipState) persistLocked() {
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return
+		return err
 	}
 	tmp := s.indexPath() + ".tmp"
-	if os.WriteFile(tmp, raw, 0o600) == nil {
-		_ = os.Rename(tmp, s.indexPath())
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return err
 	}
+	return os.Rename(tmp, s.indexPath())
 }
 
 // load restores metadata without loading payload files.
@@ -308,6 +315,10 @@ func (s *clipState) load() {
 	if files, err := os.ReadDir(s.dataDir); err == nil {
 		for _, f := range files {
 			name := f.Name()
+			if strings.HasSuffix(name, ".bin.tmp") {
+				_ = os.Remove(filepath.Join(s.dataDir, name))
+				continue
+			}
 			if !strings.HasSuffix(name, ".bin") {
 				continue
 			}
@@ -677,6 +688,71 @@ func (s *clipState) clear() {
 	s.persistLocked()
 	s.mu.Unlock()
 	s.publish()
+}
+
+// clearAll removes every stored history entry, including starred entries.
+// It does not change the current Wayland selection owned by the compositor.
+func (s *clipState) clearAll() error {
+	s.mu.Lock()
+	var firstErr error
+	remove := func(path string) {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) && firstErr == nil {
+			firstErr = err
+		}
+	}
+	// Clear recognized payload and thumbnail files as well as indexed entries.
+	// This also removes leftovers from an interrupted write without following
+	// arbitrary paths recorded in a user-editable history index.
+	if s.dataDir != "" {
+		files, err := os.ReadDir(s.dataDir)
+		if err != nil && !os.IsNotExist(err) {
+			firstErr = err
+		} else {
+			for _, file := range files {
+				name := file.Name()
+				base := strings.TrimSuffix(name, ".bin")
+				if strings.HasSuffix(name, ".bin.tmp") {
+					base = strings.TrimSuffix(name, ".bin.tmp")
+				}
+				if len(base) == 16 {
+					if _, err := strconv.ParseUint(base, 16, 64); err == nil &&
+						(strings.HasSuffix(name, ".bin") || strings.HasSuffix(name, ".bin.tmp")) {
+						remove(filepath.Join(s.dataDir, name))
+					}
+				}
+			}
+		}
+	}
+	if s.cacheDir != "" {
+		files, err := os.ReadDir(s.cacheDir)
+		if err != nil && !os.IsNotExist(err) && firstErr == nil {
+			firstErr = err
+		} else {
+			for _, file := range files {
+				name := file.Name()
+				base := strings.TrimSuffix(strings.TrimPrefix(name, "thumb-"), ".png")
+				if strings.HasPrefix(name, "thumb-") && strings.HasSuffix(name, ".png") && len(base) == 16 {
+					if _, err := strconv.ParseUint(base, 16, 64); err == nil {
+						remove(filepath.Join(s.cacheDir, name))
+					}
+				}
+			}
+		}
+	}
+	s.entries = nil
+	if s.stateDir != "" {
+		remove(s.indexPath())
+		remove(s.indexPath() + ".tmp")
+	}
+	if err := s.persistLocked(); err != nil && firstErr == nil {
+		firstErr = err
+	}
+	s.mu.Unlock()
+	s.publish()
+	if firstErr != nil {
+		return fmt.Errorf("erase clipboard history: %w", firstErr)
+	}
+	return nil
 }
 
 // publish ships the whole history as one frame. An empty history is an empty

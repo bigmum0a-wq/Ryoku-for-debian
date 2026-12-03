@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -182,7 +183,7 @@ func clip(t *testing.T) string {
 	return p
 }
 
-func TestVideoPlayStartsBeforeUncachedTranscode(t *testing.T) {
+func TestVideoPlayWaitsForUncachedTranscode(t *testing.T) {
 	noTranscodeSettle(t)
 	marker := filepath.Join(t.TempDir(), "argv")
 	fakeLiveToolsShape(t, marker, false,
@@ -202,13 +203,12 @@ func TestVideoPlayStartsBeforeUncachedTranscode(t *testing.T) {
 		}
 	}
 
+	cache := livewallCachePath(src,
+		liveShape{codec: "h264", pixFmt: "yuv420p", width: 3840, fps: 30}, 2560, "30")
+	if cache == "" {
+		t.Fatal("expected a cache path for a 4K source")
+	}
 	p.Play([]string{"DP-1"}, src, "fill", "medium", nil)
-	if !waitFor(t, func() bool { return len(readMarker(t, marker)) == 1 }) {
-		t.Fatal("player waited for the transcode")
-	}
-	if got := readMarker(t, marker)[0]; !strings.HasPrefix(got, src+" ") {
-		t.Fatalf("first player used %q, want source %q", got, src)
-	}
 	var spec transcodeSpec
 	select {
 	case spec = <-started:
@@ -218,14 +218,43 @@ func TestVideoPlayStartsBeforeUncachedTranscode(t *testing.T) {
 	if !spec.idle {
 		t.Fatal("background transcode was not low priority")
 	}
-	cache := livewallCachePath(src,
-		liveShape{codec: "h264", pixFmt: "yuv420p", width: 3840, fps: 30}, 2560, "30")
+	if got := readMarker(t, marker); len(got) != 0 {
+		t.Fatalf("player started from the source before optimization: %q", got)
+	}
 	if fileExists(cache) {
 		t.Fatal("cache appeared before the transcode completed")
 	}
 	close(release)
-	if !waitFor(t, func() bool { return fileExists(cache) }) {
-		t.Fatal("completed transcode did not populate the cache")
+	if !waitFor(t, func() bool { return fileExists(cache) && len(readMarker(t, marker)) == 1 }) {
+		t.Fatal("completed transcode did not start the optimized player")
+	}
+	if got := readMarker(t, marker)[0]; !strings.HasPrefix(got, cache+" ") {
+		t.Fatalf("player used %q, want optimized cache %q", got, cache)
+	}
+}
+
+func TestVideoPlayKeepsStillWhenTranscodeFails(t *testing.T) {
+	noTranscodeSettle(t)
+	marker := filepath.Join(t.TempDir(), "argv")
+	fakeLiveToolsShape(t, marker, false,
+		"codec_name=h264\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+	p := newVideoPlayer()
+	defer p.Stop()
+	src := clip(t)
+	started := make(chan struct{})
+	p.transcode = func(context.Context, transcodeSpec) error {
+		close(started)
+		return errors.New("encoder unavailable")
+	}
+	p.Play([]string{"DP-1"}, src, "fill", "medium", nil)
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("transcode was not attempted")
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := readMarker(t, marker); len(got) != 0 {
+		t.Fatalf("original video played after its optimization failed: %q", got)
 	}
 }
 

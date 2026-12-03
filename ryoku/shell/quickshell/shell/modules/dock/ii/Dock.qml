@@ -11,6 +11,7 @@ import stage.modules.common.widgets
 import stage as Stage
 import shell.modules.stage.frame
 import "."
+import ".." as DockBase
 
 pragma ComponentBehavior: Bound
 
@@ -842,14 +843,21 @@ Scope {
                             anchors.bottomMargin: (dockRoot.isDynamicIsland && dock.isVertical) ? dockRoot.concaveCornerRadius : 0
                             z: 1
                             isPinned: dock.pinned
+                            launchpadOpen: launchpadOverlay.open
                             currentScreen: dockRoot.screen
                             dockRevealed: dockRoot.reveal
                             dockWindowVisible: dockRoot.visible
                             onTogglePinRequested:
                                 Config.options.dock.pinnedOnStartup = !dock.pinned
+                            onLaunchpadToggleRequested: launchpadOverlay.toggle()
                         }
                     }
                 }
+            }
+
+            DockBase.LaunchpadOverlay {
+                id: launchpadOverlay
+                screen: dockRoot.screen
             }
         }
     }

@@ -144,9 +144,14 @@ ShellRoot {
     property bool fromFile: false
     readonly property string homeDir: Quickshell.env("HOME")
     readonly property string shotsDir: (Quickshell.env("XDG_PICTURES_DIR") || (homeDir + "/Pictures")) + "/Screenshots"
-    readonly property string pinDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku/pins"
+    readonly property string pinDir: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku/pins" : ""
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
     readonly property string phoneTempDir: runtimeDir.length > 0 ? runtimeDir + "/ryoshot" : ""
+
+    function privateTempPath(name) {
+        if (runtimeDir.length === 0 || !/^[A-Za-z0-9._-]+$/.test(name)) return "";
+        return runtimeDir + "/ryoku-" + name;
+    }
 
     /**
      * Canonical tool list. The toolbar renders it, the key handler derives its
@@ -779,6 +784,7 @@ ShellRoot {
     }
 
     function grabTo(path, after) {
+        if (!path || path.length === 0) { if (after) after(false); return; }
         var w = anchorOverlay();
         if (!w) { if (after) after(false); return; }
         if (spansMonitors()) { seamStitch(path, after); return; }
@@ -789,6 +795,7 @@ ShellRoot {
     }
 
     function seamStitch(path, after) {
+        if (root.runtimeDir.length === 0) { if (after) after(false); return; }
         var screens = [];
         for (var i = 0; i < overlays.length; i++) {
             var s = overlays[i].modelData;
@@ -803,7 +810,7 @@ ShellRoot {
         var parts = [], done = 0, okAll = true;
         for (var j = 0; j < plan.slices.length; j++) {
             (function (sl, idx) {
-                var tmp = "/tmp/ryoshot-seam-" + idx + ".png";
+                var tmp = root.privateTempPath("ryoshot-seam-" + Date.now() + "-" + idx + ".png");
                 parts.push({ tmp: tmp, ox: sl.ox, oy: sl.oy });
                 overlays[sl.screen].grabExport(tmp, function (ok) {
                     if (!ok) okAll = false;
@@ -956,8 +963,10 @@ ShellRoot {
             notice = notice_;
             savedPath = savedPath_;
             successValue = value_;
-            tempFile = "/tmp/ryoshot-clip-" + Date.now() + "-"
-                + Math.floor(Math.random() * 1000000000) + ".txt";
+            tempFile = root.privateTempPath("ryoshot-clip-" + Date.now() + "-"
+                + Math.floor(Math.random() * 1000000000) + ".txt");
+            if (!tempFile) { root.clipboardCopyFinished(false, notice, savedPath, successValue,
+                I18n.tr("Private session storage is unavailable")); return; }
             command = ["sh", "-c", "umask 077; printf %s \"$2\" > \"$1\"",
                 "sh", tempFile, text];
             running = true;
@@ -1053,7 +1062,8 @@ ShellRoot {
     }
 
     function doUpload() {
-        var tmp = "/tmp/ryoshot-upload.png";
+        var tmp = root.privateTempPath("ryoshot-upload.png");
+        if (!tmp) { root.notifySend(I18n.tr("Private session storage is unavailable"), ""); return; }
         grabTo(tmp, function (ok) {
             if (ok) { root.shutter(); uploadProc.run(tmp); }
             else Qt.quit();
@@ -1155,17 +1165,19 @@ ShellRoot {
      */
     function doPin() {
         if (root.exported) return;
+        var tmp = root.privateTempPath("ryoshot-pin-" + Date.now() + ".png");
+        if (!tmp || !root.pinDir) { root.notifySend(I18n.tr("Private session storage is unavailable"), ""); return; }
         var id = String(Date.now()) + "-" + String(Math.floor(Math.random() * 100000));
         var path = root.pinDir + "/pin-" + id + ".png";
         Quickshell.execDetached(["mkdir", "-p", root.pinDir]);
-        grabTo("/tmp/ryoshot-pin.png", function (ok) {
+        grabTo(tmp, function (ok) {
             if (!ok) { Qt.quit(); return; }
             root.exported = true;
             root.shutter();
             Spawn.run(["sh", "-c",
                 "mkdir -p \"$1\"; cp -- \"$2\" \"$3\"; date +%s%N > \"$1/.poke\"; "
-                + "flock -n -o /tmp/ryopin.lock qs -c ryopin >/dev/null 2>&1 &",
-                "sh", root.pinDir, "/tmp/ryoshot-pin.png", path]);
+                + "ryoku-runtime-flock ryopin.lock qs -c ryopin >/dev/null 2>&1 &",
+                "sh", root.pinDir, tmp, path]);
             root.quitSoon();
         });
     }
@@ -1181,7 +1193,8 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) { bumpAnn(); return; }
         var s = ov.modelData;
-        var tmp = "/tmp/ryoshot-ocr.png";
+        var tmp = root.privateTempPath("ryoshot-ocr-" + Date.now() + ".png");
+        if (!tmp) { root.notifySend(I18n.tr("Private session storage is unavailable"), ""); return; }
         ov.grabRegion({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (!ok) { root.notifySend(I18n.tr("Could not read that region"), ""); return; }
             root.exported = true;
@@ -1203,7 +1216,8 @@ ShellRoot {
         var ov = overlayAt(gx, gy);
         if (!ov) return;
         var s = ov.modelData;
-        var tmp = "/tmp/ryoshot-redact.png";
+        var tmp = root.privateTempPath("ryoshot-redact-" + Date.now() + ".png");
+        if (!tmp) return;
         a.seed = Redact.seedFor({ x: Math.round(gx), y: Math.round(gy), w: Math.round(w), h: Math.round(h) });
         ov.grabPlate({ x: gx - s.x, y: gy - s.y, w: w, h: h }, tmp, function (ok) {
             if (ok) palProc.read(index, tmp);
@@ -1239,12 +1253,14 @@ ShellRoot {
         if (root.textEditing) root.commitText();
         root.clearSelection();
         root.beautifySrc = "";
-        root.grabTo("/tmp/ryoshot-beautify-src.png", function (ok) {
+        var tmp = root.privateTempPath("ryoshot-beautify-src-" + Date.now() + ".png");
+        if (!tmp) return;
+        root.grabTo(tmp, function (ok) {
             if (!ok) return;
             root.shutter();
             root.composeMode = mode;
             root.composeActive = true;
-            root.beautifySrc = "/tmp/ryoshot-beautify-src.png";
+            root.beautifySrc = tmp;
             root.phase = "beautify";
         });
     }
@@ -1255,9 +1271,11 @@ ShellRoot {
         if (root.textEditing) root.commitText();
         root.clearSelection();
         root.beautifySrc = "";
-        root.grabTo("/tmp/ryoshot-beautify-src.png", function (ok) {
+        var tmp = root.privateTempPath("ryoshot-beautify-src-" + Date.now() + ".png");
+        if (!tmp) return;
+        root.grabTo(tmp, function (ok) {
             if (!ok) return;
-            root.beautifySrc = "/tmp/ryoshot-beautify-src.png";
+            root.beautifySrc = tmp;
             root.phase = "beautify";
         });
     }
@@ -1346,8 +1364,7 @@ ShellRoot {
         stdout: StdioCollector { id: bgOut }
         function open() {
             command = ["sh", "-c",
-                "zenity --file-selection --file-filter='Images | *.png *.jpg *.jpeg *.webp *.bmp' 2>/dev/null"
-                + " || kdialog --getopenfilename ~ 'image/png image/jpeg image/webp' 2>/dev/null",
+                "command -v zenity >/dev/null 2>&1 && zenity --file-selection --file-filter='Images | *.png *.jpg *.jpeg *.webp *.bmp' 2>/dev/null",
                 "_"];
             running = true;
         }
@@ -1694,6 +1711,7 @@ ShellRoot {
                     id: ov
                     anchors.fill: parent
                     screenData: win.modelData
+                    privateRuntimeDir: root.runtimeDir
                     globalSel: root.globalSel
                     capturing: root.capturing
                     model: root.model
@@ -1860,6 +1878,7 @@ ShellRoot {
                     visible: root.phase === "beautify" && root.anchorOverlay() === win
                     srcPath: root.beautifySrc
                     bgImagePath: root.beautifyBgImage
+                    runtimeTempDir: root.runtimeDir
                     composeOnly: root.composeActive
                     composeMode: root.composeMode
                     onCopyRequested: (p) => root.copyImageAndQuit(p)
@@ -1940,10 +1959,12 @@ ShellRoot {
         interval: 250
         repeat: false
         onTriggered: {
-            root.grabTo("/tmp/ryoshot-p3b.png", function (ok) {
+            var sample = root.privateTempPath("ryoshot-p3b.png");
+            if (!sample) return;
+            root.grabTo(sample, function (ok) {
                 console.log("ryoshot-test: annotated grab ok=" + ok);
                 var w = root.anchorOverlay();
-                if (w) w.grabToolbar("/tmp/ryoshot-toolbar.png", function (tok) {
+                if (w) w.grabToolbar(root.privateTempPath("ryoshot-toolbar.png"), function (tok) {
                     console.log("ryoshot-test: toolbar grab ok=" + tok);
                 });
             });

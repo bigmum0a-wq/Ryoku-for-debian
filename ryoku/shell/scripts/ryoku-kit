@@ -29,5 +29,15 @@ if qs -c keys ipc call kit open "$tab" "$rail" >/dev/null 2>&1; then
   exit 0
 fi
 
+runtime_dir="${XDG_RUNTIME_DIR:-}"
+[[ -n "$runtime_dir" && "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" && -O "$runtime_dir" ]] || {
+  printf '%s\n' "A private XDG_RUNTIME_DIR is required to open the Ryoku kit." >&2
+  exit 1
+}
+runtime_mode="$(stat -c '%a' -- "$runtime_dir")" || exit 1
+[[ "$runtime_mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$runtime_mode & 077) == 0 )) || {
+  printf '%s\n' "XDG_RUNTIME_DIR must not be accessible by other users." >&2
+  exit 1
+}
 exec env RYOKU_KIT_TAB="$tab" RYOKU_KIT_RAIL="$rail" \
-  flock -n -o /tmp/ryoku-keys.lock qs -c keys
+  flock -n -o "$runtime_dir/ryoku-keys.lock" qs -c keys

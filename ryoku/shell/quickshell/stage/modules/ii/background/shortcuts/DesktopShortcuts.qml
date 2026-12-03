@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import stage.services
 import stage.modules.common
+import stage.modules.common.functions
 import stage.modules.ii.editMode
 import Ryoku.Ui.Singletons
 import shell.services as ShellServices
@@ -28,6 +29,71 @@ Singleton {
     property string error: ""
     property var importQueue: []
     property var currentImport: null
+    readonly property string desktopDirectorySnapshotPath: Quickshell.statePath("desktop-items.json")
+    readonly property string desktopShortcutHelper: FileUtils.trimFileProtocol(Qt.resolvedUrl("desktop_shortcuts.py"))
+    property var desktopDirectoryEntries: null
+
+    FileView {
+        id: desktopDirectorySnapshot
+        path: root.desktopDirectorySnapshotPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.readDesktopDirectorySnapshot(text())
+    }
+
+    Process {
+        id: desktopDirectoryInitialScan
+        stdout: StdioCollector {}
+        stderr: StdioCollector { id: desktopDirectoryInitialScanError }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) {
+                console.warn("[DesktopShortcuts] Could not scan the Desktop folder:", desktopDirectoryInitialScanError.text.trim());
+                desktopDirectoryInitialScanRetry.start();
+                return;
+            }
+            desktopDirectorySnapshot.reload();
+            root.startDesktopDirectoryMonitor();
+        }
+    }
+
+    Process {
+        id: desktopDirectoryMonitor
+        stderr: StdioCollector { id: desktopDirectoryMonitorError }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0)
+                console.warn("[DesktopShortcuts] Desktop folder monitor stopped:", desktopDirectoryMonitorError.text.trim());
+            desktopDirectoryMonitorRetry.start();
+        }
+    }
+
+    Timer {
+        id: desktopDirectoryInitialScanRetry
+        interval: 30000
+        onTriggered: root.startDesktopDirectoryScan()
+    }
+
+    Timer {
+        id: desktopDirectoryMonitorRetry
+        interval: 30000
+        onTriggered: root.startDesktopDirectoryMonitor()
+    }
+
+    Connections {
+        target: Persistent
+        function onReadyChanged() {
+            if (Persistent.ready && root.desktopDirectoryEntries !== null)
+                root.reconcileDesktopDirectory(root.desktopDirectoryEntries);
+        }
+    }
+
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (root.desktopDirectoryEntries !== null)
+                root.reconcileDesktopDirectory(root.desktopDirectoryEntries);
+        }
+    }
 
     // ── Grid ───────────────────────────────────────────────────────────────
     // One lattice for everything that places an icon. The cell is the
@@ -46,6 +112,155 @@ Singleton {
     readonly property real cellHeight: root.cellWidth
         + (root.options.labelLines === 2 && root.options.labels !== "never" ? 20 : 0)
     readonly property bool hidden: root.options.hidden ?? false
+
+    function startDesktopDirectoryScan() {
+        if (desktopDirectoryInitialScan.running)
+            return;
+        desktopDirectoryInitialScan.command = ["/usr/bin/python3", root.desktopShortcutHelper,
+            "--snapshot-desktop", root.desktopDirectorySnapshotPath];
+        desktopDirectoryInitialScan.running = true;
+    }
+
+    function startDesktopDirectoryMonitor() {
+        if (desktopDirectoryMonitor.running)
+            return;
+        desktopDirectoryMonitor.command = ["/usr/bin/python3", root.desktopShortcutHelper,
+            "--watch-desktop", root.desktopDirectorySnapshotPath];
+        desktopDirectoryMonitor.running = true;
+    }
+
+    function readDesktopDirectorySnapshot(text) {
+        try {
+            const snapshot = JSON.parse(text);
+            if (!snapshot || snapshot.ready !== true || !Array.isArray(snapshot.items))
+                return;
+            const previous = root.desktopDirectoryEntries;
+            root.desktopDirectoryEntries = snapshot.items;
+            if (snapshot.errors?.length)
+                console.warn("[DesktopShortcuts] Some Desktop entries could not be read:", snapshot.errors.join("\n"));
+            if (Array.isArray(previous)) {
+                const known = new Set(previous.map(item => item.sourceKey || item.id));
+                let files = 0;
+                let apps = 0;
+                for (const item of snapshot.items) {
+                    if (!item || known.has(item.sourceKey || item.id))
+                        continue;
+                    const category = root.desktopEntryCategory(item);
+                    if (category === "applications")
+                        ++apps;
+                    else if (category === "files")
+                        ++files;
+                }
+                root.notifyHiddenCategory("files", files);
+                root.notifyHiddenCategory("applications", apps);
+            }
+            root.reconcileDesktopDirectory(snapshot.items);
+        } catch (error) {
+            console.warn("[DesktopShortcuts] Invalid Desktop inventory:", error);
+        }
+    }
+
+    function refreshDesktopEntry(previous, discovered) {
+        const updated = Object.assign({}, discovered, {
+            source: "xdg-desktop",
+            addedAt: previous.addedAt ?? discovered.addedAt ?? Date.now()
+        });
+        for (const key of ["x", "y", "launchCount", "lastUsed"]) {
+            if (previous[key] !== undefined)
+                updated[key] = previous[key];
+        }
+        return updated;
+    }
+
+    function reconcileDesktopDirectory(entries) {
+        if (!Persistent.ready || Persistent.blockWrites || !Array.isArray(entries))
+            return false;
+
+        const discovered = new Map(entries.filter(item => item && item.id)
+            .map(item => [item.id, item]));
+        const discoveredBySourceKey = new Map(entries.filter(item => item && item.id && item.sourceKey)
+            .map(item => [item.sourceKey, item]));
+        const discoveredByApplicationId = new Map();
+        for (const item of entries) {
+            const applicationId = root.normalizedApplicationId(item?.applicationId);
+            if (item?.id && applicationId && !discoveredByApplicationId.has(applicationId))
+                discoveredByApplicationId.set(applicationId, item);
+        }
+        const connected = new Set(Quickshell.screens.map(screen => screen.name));
+        const primaryScreen = Quickshell.screens[0]?.name ?? "";
+        const screenNames = new Set(Object.keys(root.screens));
+        for (const name of connected)
+            screenNames.add(name);
+
+        const next = Object.assign({}, root.screens);
+        const placedDesktopSources = new Set();
+        let changed = false;
+        for (const screenName of screenNames) {
+            const original = root.itemsFor(screenName);
+            const seen = new Set();
+            const merged = [];
+            for (const item of original) {
+                if (item.type === "group") {
+                    const apps = [];
+                    for (const app of item.apps ?? []) {
+                        const match = discovered.get(app.id)
+                            ?? (app.source === "xdg-desktop" ? discoveredBySourceKey.get(app.sourceKey) : null)
+                            ?? (app.type === "app" ? discoveredByApplicationId.get(root.normalizedApplicationId(
+                                app.source === "xdg-desktop" ? app.applicationId : app.id)) : null);
+                        if (app.source === "xdg-desktop" && !match)
+                            continue;
+                        if (match) {
+                            const sourceKey = match.sourceKey || match.id;
+                            if (seen.has(match.id) || placedDesktopSources.has(sourceKey))
+                                continue;
+                            apps.push(root.refreshDesktopEntry(app, match));
+                            seen.add(match.id);
+                            placedDesktopSources.add(sourceKey);
+                        } else {
+                            apps.push(app);
+                        }
+                    }
+                    merged.push(Object.assign({}, item, { apps: apps }));
+                    continue;
+                }
+                const match = discovered.get(item.id)
+                    ?? (item.source === "xdg-desktop" ? discoveredBySourceKey.get(item.sourceKey) : null)
+                    ?? (item.type === "app" ? discoveredByApplicationId.get(root.normalizedApplicationId(
+                        item.source === "xdg-desktop" ? item.applicationId : item.id)) : null);
+                if (item.source === "xdg-desktop" && !match)
+                    continue;
+                if (match) {
+                    const sourceKey = match.sourceKey || match.id;
+                    if (seen.has(match.id) || placedDesktopSources.has(sourceKey))
+                        continue;
+                    merged.push(root.refreshDesktopEntry(item, match));
+                    seen.add(match.id);
+                    placedDesktopSources.add(sourceKey);
+                } else {
+                    merged.push(item);
+                }
+            }
+
+            if (connected.has(screenName) && screenName === primaryScreen) {
+                for (const item of discovered.values()) {
+                    const sourceKey = item.sourceKey || item.id;
+                    if (seen.has(item.id) || placedDesktopSources.has(sourceKey))
+                        continue;
+                    const point = root.freePoint(screenName, merged);
+                    merged.push(Object.assign({}, item, point, { addedAt: Date.now() }));
+                    seen.add(item.id);
+                    placedDesktopSources.add(sourceKey);
+                }
+            }
+
+            const normalized = root.normalize(screenName, merged);
+            if (JSON.stringify(original) !== JSON.stringify(normalized)) {
+                next[screenName] = normalized;
+                changed = true;
+            }
+        }
+        return changed && root.writeAll(next);
+    }
 
     function stepIconScale(direction) {
         const steps = root.iconSteps;
@@ -434,6 +649,7 @@ Singleton {
     // A hot reload builds this singleton with the config already loaded:
     // no ready edge will come, so the size in force is the baseline now.
     Component.onCompleted: {
+        root.startDesktopDirectoryScan();
         if (Config.ready) {
             root.lastCellWidth = root.cellWidth;
             root.lastCellHeight = root.cellHeight;
@@ -488,14 +704,25 @@ Singleton {
         return true;
     }
 
+    function newDirectory(screenName, name, x, y, width, height) {
+        if (!Persistent.ready || Persistent.blockWrites)
+            return false;
+        root.importQueue.push({ screen: screenName, createFolder: true,
+            name: String(name || Translation.tr("Folder")), x: x, y: y,
+            target: "", width: width, height: height });
+        root.startImport();
+        return true;
+    }
+
     function startImport() {
         if (root.currentImport || !root.importQueue.length)
             return;
         root.error = "";
         root.currentImport = root.importQueue.shift();
-        resolver.command = ["/usr/bin/python3",
-            FileUtils.trimFileProtocol(Qt.resolvedUrl("desktop_shortcuts.py")),
-            JSON.stringify(root.currentImport.urls)];
+        const helper = root.desktopShortcutHelper;
+        resolver.command = root.currentImport.createFolder
+            ? ["/usr/bin/python3", helper, "--create-folder", root.currentImport.name]
+            : ["/usr/bin/python3", helper, JSON.stringify(root.currentImport.urls)];
         resolver.running = true;
     }
 
@@ -507,6 +734,8 @@ Singleton {
                     const result = JSON.parse(text);
                     const request = root.currentImport;
                     root.error = result.errors.join("\n");
+                    if (root.error)
+                        console.warn("[DesktopShortcuts]", root.error);
                     root.add(request.screen, result.items, request.x, request.y, request.target, request.width, request.height);
                 } catch (error) {
                     root.error = Translation.tr("Could not import desktop shortcut");
@@ -526,6 +755,102 @@ Singleton {
     function itemsFor(screenName) {
         const items = root.screens[screenName];
         return Array.isArray(items) ? items : [];
+    }
+
+    function normalizedApplicationId(value) {
+        return String(value ?? "").trim().toLowerCase().replace(/\.desktop$/i, "");
+    }
+
+    function desktopEntryCategory(entry) {
+        if (!entry)
+            return "";
+        if (entry.stack)
+            return entry.stack === "app" ? "applications" : "files";
+        if (entry.type === "app")
+            return "applications";
+        if (entry.type === "group" || entry.type === "directory"
+            || entry.type === "file" || entry.type === "url")
+            return "files";
+        return "";
+    }
+
+    function desktopEntryVisible(entry) {
+        const category = root.desktopEntryCategory(entry);
+        if (category === "applications")
+            return root.options.showApplications !== false;
+        if (category === "files")
+            return root.options.showFilesAndFolders !== false;
+        return true;
+    }
+
+    // A projection for painting and interaction. The saved model stays whole,
+    // so a hidden item still owns its screen position and reserved cell.
+    function visibleItemsFor(screenName) {
+        const visible = [];
+        for (const item of root.itemsFor(screenName)) {
+            if (item.type !== "group") {
+                if (root.desktopEntryVisible(item))
+                    visible.push(item);
+                continue;
+            }
+            if (item.stack) {
+                if (!root.desktopEntryVisible(item))
+                    continue;
+                const apps = (item.apps ?? []).filter(entry => root.desktopEntryVisible(entry));
+                if (apps.length > 0)
+                    visible.push(Object.assign({}, item, { apps: apps }));
+                continue;
+            }
+            if (root.options.showFilesAndFolders === false)
+                continue;
+            const apps = (item.apps ?? []).filter(entry => root.desktopEntryVisible(entry));
+            visible.push(Object.assign({}, item, { apps: apps }));
+        }
+        return visible;
+    }
+
+    function notifyHiddenCategory(category, count = 1) {
+        const isApp = category === "applications";
+        const categoryHidden = isApp ? root.options.showApplications === false
+            : root.options.showFilesAndFolders === false;
+        if ((!root.hidden && !categoryHidden) || count < 1)
+            return;
+        const subject = isApp ? Translation.tr("Application shortcut added")
+            : Translation.tr("Desktop item added");
+        const kind = isApp ? Translation.tr("Applications") : Translation.tr("Files and folders");
+        const reason = root.hidden
+            ? Translation.tr("Show desktop shortcuts is off")
+            : Translation.tr("%1 are turned off").arg(kind);
+        const location = root.hidden
+            ? Translation.tr("Turn them back on in Edit Mode > Desktop > Show desktop shortcuts.")
+            : Translation.tr("Turn them back on in Ryoku Settings > Desktop > Items.");
+        const body = Translation.tr("%1 new item(s) are hidden because %2. %3")
+            .arg(count).arg(reason).arg(location);
+        Quickshell.execDetached(["notify-send", "-a", "Ryoku", "-i", "dialog-information", subject, body]);
+    }
+
+    function notifyHiddenCategories(entries) {
+        const counts = { "files": 0, "applications": 0 };
+        for (const entry of entries ?? []) {
+            if (entry.type === "group" && !entry.stack) {
+                ++counts.files;
+                for (const member of entry.apps ?? []) {
+                    const category = root.desktopEntryCategory(member);
+                    if (category === "applications")
+                        ++counts.applications;
+                    else if (category === "files")
+                        ++counts.files;
+                }
+                continue;
+            }
+            const category = root.desktopEntryCategory(entry);
+            if (category === "applications")
+                ++counts.applications;
+            else if (category === "files")
+                ++counts.files;
+        }
+        root.notifyHiddenCategory("files", counts.files);
+        root.notifyHiddenCategory("applications", counts.applications);
     }
 
     function placedAppIds(screenName) {
@@ -629,8 +954,7 @@ Singleton {
             icon: "folder", apps: [], x: point.x, y: point.y, addedAt: Date.now() };
         if (!root.save(screenName, items.concat([folder])))
             return "";
-        if (root.hidden)
-            root.setHidden(false);
+        root.notifyHiddenCategory("files", 1);
         return id;
     }
     function addToFolder(screenName, folderId, entries) {
@@ -656,7 +980,10 @@ Singleton {
                 ? Object.assign({}, item, { apps: (item.apps ?? []).concat(resolved.map(entry =>
                     Object.assign({}, entry, { addedAt: entry.addedAt ?? Date.now() }))) }) : item);
         }
-        return root.save(screenName, next);
+        const saved = root.save(screenName, next);
+        if (saved)
+            root.notifyHiddenCategories(resolved);
+        return saved;
     }
     // Screens that hold icons, connected or not, other than this one: the
     // sources "Move icons here" offers after a monitor change.
@@ -764,7 +1091,10 @@ Singleton {
                 items.push(Object.assign({}, entry, { x: px, y: py, addedAt: entry.addedAt ?? now }));
             }
         }
-        return root.save(screenName, items);
+        const saved = root.save(screenName, items);
+        if (saved)
+            root.notifyHiddenCategories(materialized);
+        return saved;
     }
 
     // A person's drag. It says where this icon goes, so a kept order steps
@@ -1106,7 +1436,8 @@ Singleton {
         if ((entry.type === "directory" || entry.type === "file" || entry.type === "url") && entry.path) {
             Spawn.runApp(["xdg-open", entry.path], { label: entry.type });
         } else if (entry.path) {
-            Spawn.runApp(["gio", "launch", entry.path], { label: entry.id });
+            Spawn.runApp(["/usr/bin/python3", root.desktopShortcutHelper,
+                "--launch-desktop-file", entry.path], { label: entry.id });
         } else {
             ShellServices.AppLaunch.run(TaskbarApps.getCachedDesktopEntry(entry.id), null);
         }

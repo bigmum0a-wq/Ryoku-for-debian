@@ -83,7 +83,7 @@ consume_rashin_setup() {
 		log_intro "Rashin setup is waiting for an internet connection; keeping the marker"
 		return 1
 	fi
-	if ! flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-rashin-first-login.lock" \
+	if ! ryoku-runtime-flock ryoku-rashin-first-login.lock \
 		kitty --detach --class ryoku-rashin-setup -e ryoku-rashin setup; then
 		log_intro "could not open Rashin Hermes setup; keeping the marker"
 		return 1
@@ -104,7 +104,7 @@ welcome)
 		[[ $v =~ ^[0-9]+$ ]] && seen=$v
 	fi
 	if (( seen < welcome_version )); then
-		flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-welcome.lock" \
+		ryoku-runtime-flock ryoku-welcome.lock \
 			env "${qml_env[@]}" qs -c welcome &&
 			mkdir -p "$state" && printf '%s' "$welcome_version" >"$state/welcome-seen"
 	fi
@@ -113,7 +113,7 @@ welcome)
 keys-hint)
 	[[ -e $state/keys-hint-seen ]] && exit 0
 	mkdir -p "$state" && printf 'seen' >"$state/keys-hint-seen"
-	flock -n "${XDG_RUNTIME_DIR:-/tmp}/ryoku-keys-hint.lock" \
+	ryoku-runtime-flock ryoku-keys-hint.lock \
 		env "${qml_env[@]}" qs -c keys-hint &
 	;;
 *)

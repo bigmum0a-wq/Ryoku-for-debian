@@ -448,7 +448,7 @@ Singleton {
                 "panelRadius": 18,
                 "paneRadius": 12,
                 "cardRadius": 9,
-                "pruneWeekly": false
+                "pruneWeekly": true
             })
             property var phone: ({
                 "enabled": false,
@@ -573,7 +573,7 @@ Singleton {
     // it and serialises every writer), so a persisted write goes through it.
     Socket {
         id: shaderCtl
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
         property string queued: ""
         function flushQueued() {
             if (queued.length === 0)

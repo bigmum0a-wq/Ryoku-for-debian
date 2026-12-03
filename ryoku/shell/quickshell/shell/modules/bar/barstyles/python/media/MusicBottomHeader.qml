@@ -150,7 +150,7 @@ RowLayout {
                 root.savedEqData = Object.assign({}, temp);
                 root.lastEqUpdate = Date.now();
                 root.triggerEqLightning();
-                root.execCmd(Caching.payloadDir + "/media/equalizer.sh apply");
+                root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "apply"]);
             }
         }
     }

@@ -12,17 +12,42 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
 const sockName = "ryoku-shell.sock"
 
-func sockPath() string {
+func sockPath() (string, error) {
+	return runtimeSocketPath(sockName)
+}
+
+// runtimeSocketPath keeps every Ryoku IPC socket in the session's private
+// runtime directory. Falling back to /tmp would expose predictable socket
+// names to other local accounts and permit socket squatting.
+func runtimeSocketPath(name string) (string, error) {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+		return "", fmt.Errorf("invalid runtime socket name")
+	}
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {
-		dir = "/tmp"
+		return "", fmt.Errorf("XDG_RUNTIME_DIR is not set; refusing an insecure socket location")
 	}
-	return filepath.Join(dir, sockName)
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be an absolute, normalized path")
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("inspect XDG_RUNTIME_DIR: %w", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be a real private directory")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || int(stat.Uid) != os.Geteuid() {
+		return "", fmt.Errorf("XDG_RUNTIME_DIR must be owned by the current user")
+	}
+	return filepath.Join(dir, name), nil
 }
 
 func main() {
@@ -85,13 +110,17 @@ func main() {
 // sendCommand: forward one command line to the daemon and print any reply that
 // isn't a bare "ok".
 func sendCommand(line string) error {
-	conn, err := net.DialTimeout("unix", sockPath(), 2*time.Second)
+	path, err := sockPath()
+	if err != nil {
+		return err
+	}
+	conn, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
 		fields := strings.Fields(line)
 		if len(fields) > 0 && fields[0] == "powerprofiles" {
 			return directPowerProfilesCLI(fields[1:])
 		}
-		return fmt.Errorf("daemon not reachable at %s (is `ryoku-shell daemon` running?)", sockPath())
+		return fmt.Errorf("daemon not reachable at %s (is `ryoku-shell daemon` running?)", path)
 	}
 	defer conn.Close()
 	// Generous: a reload waits for the surface to come back and report, and a

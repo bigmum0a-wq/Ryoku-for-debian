@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# ryoku-session-guard — Prevent desktop environment interference between Ryoku (Hyprland)
-# and third-party desktop sessions (KDE Plasma, GNOME, XFCE, etc.).
+# ryoku-session-guard — Prevent desktop environment interference between Ryoku and other sessions.
 #
 # Usage:
-#   ryoku-session-guard enter-ryoku   # Stop conflicting KDE/third-party DE daemons & apply Ryoku session look
-#   ryoku-session-guard enter-other   # Stop Ryoku daemons & restore clean KDE/GTK look when in another DE
+#   ryoku-session-guard enter-ryoku   # Apply Ryoku session settings
+#   ryoku-session-guard enter-other   # Stop Ryoku daemons and restore shared GTK settings
 #   ryoku-session-guard auto          # Auto-detect current session and run the appropriate guard
 set -u
 
@@ -15,7 +14,7 @@ CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 is_ryoku_session() {
   # Explicit non-Ryoku desktop always wins even if RYOKU_* leaked in systemd --user env
   case "${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}" in
-    *KDE*|*kde*|*Plasma*|*plasma*|*GNOME*|*gnome*|*XFCE*|*xfce*|*MATE*|*LXQt*|*Cinnamon*)
+    *GNOME*|*gnome*|*XFCE*|*xfce*|*MATE*|*LXQt*|*Cinnamon*)
       return 1
       ;;
     *Hyprland*|*hyprland*|*Ryoku*|*ryoku*)
@@ -49,17 +48,12 @@ restore_file_if_ryoku() {
 }
 
 enter_ryoku() {
-  # 1. Stop conflicting KDE / GNOME / third-party desktop daemons & portals
+  # Mako is optional and stays enabled for other desktops. Stop its user
+  # service only while entering Ryoku, before Quickshell claims the native
+  # org.freedesktop.Notifications name.
   if command -v systemctl >/dev/null 2>&1; then
     systemctl --user stop \
-      xdg-desktop-portal-kde.service \
       xdg-desktop-portal-gnome.service \
-      plasma-plasmashell.service \
-      plasma-kglobalaccel.service \
-      plasma-polkit-agent.service \
-      plasma-kded6.service \
-      plasma-xembedsniproxy.service \
-      plasma-gmenudbusmenuproxy.service \
       mako.service \
       dunst.service \
       swaync.service \
@@ -67,13 +61,12 @@ enter_ryoku() {
   fi
 
   pkill -u "${USER:-$(id -un)}" -x \
-    plasmashell kglobalacceld kded6 xembedsniproxy gmenudbusmenuproxy \
-    xdg-desktop-portal-kde xdg-desktop-portal-gnome \
+    xdg-desktop-portal-gnome \
     mako dunst swaync \
     2>/dev/null || true
 
   # 2. Suppress GTK3/GTK4 CSD titlebar buttons while inside Ryoku so hyprbars
-  #    is the sole titlebar, while preserving the pre-Ryoku settings.ini for KDE.
+  #    is the sole titlebar, while preserving the pre-Ryoku settings.ini.
   for pair in "gtk-3.0/settings.ini:gtk3-settings.ini" "gtk-4.0/settings.ini:gtk4-settings.ini"; do
     local rel="${pair%%:*}"
     local bname="${pair##*:}"
@@ -106,7 +99,7 @@ enter_ryoku() {
   #    Using a separate file (ryoku-csd-strip.css) is robust against tools like
   #    matugen that regenerate gtk.css and would wipe an injected block. The
   #    @import line is idempotent and survives regeneration as long as this guard
-  #    re-runs on login (which it does via enter-ryoku in ryoku-session.target).
+  #    re-runs on login from ryoku-shell.service's pre-start guard.
   #
   #    Coverage map:
   #      headerbar windowcontrols          → GTK3 CSD (Nautilus, Gedit, …)
@@ -159,7 +152,7 @@ CSD_CSS_EOF
   # Only the @import line is added — the actual rules live in the separate file
   # so a matugen regeneration just loses the import line, not the rules, and
   # this guard re-adds it on next login.
-  local import_line="@import url("$csd_strip_css");"
+  local import_line="@import url(\"$csd_strip_css\");"
   for css in "$CFG_DIR/gtk-3.0/gtk.css" "$CFG_DIR/gtk-4.0/gtk.css"; do
     mkdir -p "$(dirname "$css")"
     if [ ! -f "$css" ]; then
@@ -193,13 +186,12 @@ enter_other() {
       ryoku-bt-agent.service \
       ryoku-bootstrap.service \
       xdg-desktop-portal-hyprland.service \
-      mako.service \
       2>/dev/null || true
 
-    # Clear Ryoku-scoped environment variables from systemd --user so KDE/GNOME/XFCE
-    # never inherit qt6ct, disabled Qt decorations, or Ryoku's Polkit agent flag.
+    # Clear Ryoku-scoped variables before another desktop session starts.
     systemctl --user unset-environment \
       RYOKU_SESSION_KEY RYOKU_ACTIVE RYOKU_WM RYOKU_POLKIT_AGENT \
+      GTK_CSD \
       QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION \
       QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR QT_WAYLAND_RECONNECT \
       GSK_RENDERER GDK_BACKEND GTK_THEME GTK_DECORATION_LAYOUT \
@@ -212,7 +204,7 @@ enter_other() {
   pkill -u "${USER:-$(id -un)}" -x \
     quickshell ryoku-shell ryoku-hub ryogami ryogami-live \
     hypridle hyprsunset hyprpicker ryoku-livewall-eco ryoku-bt-audio \
-    mako dunst swaync \
+    dunst swaync \
     2>/dev/null || true
   pkill -u "${USER:-$(id -un)}" -f "quickshell.*winstash" 2>/dev/null || true
 
@@ -235,13 +227,10 @@ enter_other() {
     rm -f "$CACHE_DIR/gnome-button-layout.pre-ryoku" 2>/dev/null || true
   fi
 
-  # 3. Restore pre-Ryoku KDE/Kvantum/GTK CSS if RyokuDynamic was injected into shared files
-  restore_file_if_ryoku "$CFG_DIR/kdeglobals" "kdeglobals" "RyokuDynamic"
-  restore_file_if_ryoku "$CFG_DIR/Kvantum/kvantum.kvconfig" "kvantum.kvconfig" "RyokuDynamic"
+  # Restore shared GTK CSS if Ryoku wrote into it.
   restore_file_if_ryoku "$CFG_DIR/gtk-3.0/gtk.css" "gtk3.css" "colors.css"
   restore_file_if_ryoku "$CFG_DIR/gtk-4.0/gtk.css" "gtk4.css" "colors.css"
-  # Remove the Ryoku @import line and the dedicated CSD-strip file so KDE/GNOME
-  # regain their own native window decoration controls.
+  # Remove the Ryoku @import line and the dedicated CSD-strip file.
   local csd_strip_css="$CFG_DIR/ryoku/ryoku-csd-strip.css"
   rm -f "$csd_strip_css" 2>/dev/null || true
   for css in "$CFG_DIR/gtk-3.0/gtk.css" "$CFG_DIR/gtk-4.0/gtk.css"; do
@@ -249,15 +238,6 @@ enter_other() {
       sed -i '/ryoku\/ryoku-csd-strip\.css/d' "$css" 2>/dev/null || true
     fi
   done
-
-
-  # Fallback if no backup existed and kdeglobals/kvantum still points to RyokuDynamic
-  if [ -f "$CFG_DIR/kdeglobals" ] && grep -q "RyokuDynamic" "$CFG_DIR/kdeglobals" 2>/dev/null; then
-    sed -i 's/RyokuDynamic/BreezeDark/g' "$CFG_DIR/kdeglobals" 2>/dev/null || true
-  fi
-  if [ -f "$CFG_DIR/Kvantum/kvantum.kvconfig" ] && grep -q "RyokuDynamic" "$CFG_DIR/Kvantum/kvantum.kvconfig" 2>/dev/null; then
-    sed -i 's/RyokuDynamic/KvArcDark/g' "$CFG_DIR/Kvantum/kvantum.kvconfig" 2>/dev/null || true
-  fi
 }
 
 case "$ACTION" in

@@ -257,10 +257,11 @@ Singleton {
     Process {
         id: checkProcess
         command: ["/bin/sh", "-c",
-            "command -v gsr-cli >/dev/null 2>&1 || exit 127; "
-            + "exec gsr-cli -ipc \"$1\" status",
+            "test -n \"$1\" || exit 1; "
+            + "command -v ryoku-gsr-cli >/dev/null 2>&1 || exit 127; "
+            + "exec ryoku-gsr-cli -ipc \"$1/ryoku-gsr.sock\" status",
             "ryoku-gsr-status",
-            (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-gsr.sock"]
+            Quickshell.env("XDG_RUNTIME_DIR") || ""]
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 127) {
                 root.available = false

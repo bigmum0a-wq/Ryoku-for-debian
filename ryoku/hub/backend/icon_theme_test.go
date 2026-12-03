@@ -116,7 +116,6 @@ func TestApplyIconThemeWritesEveryConsumerAndState(t *testing.T) {
 		filepath.Join(config, "gtk-3.0", "settings.ini"): "[Settings]\ngtk-theme-name=KeepGtk3\ngtk-icon-theme-name=Old\n",
 		filepath.Join(config, "gtk-4.0", "settings.ini"): "[Settings]\ngtk-theme-name=KeepGtk4\n",
 		filepath.Join(config, "qt6ct", "qt6ct.conf"):     "[Appearance]\nstyle=Fusion\nicon_theme=Old\n[Fonts]\ngeneral=KeepQt\n",
-		filepath.Join(config, "kdeglobals"):              "[General]\nColorScheme=KeepKDE\n",
 	}
 	for path, body := range fixtures {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -154,7 +153,6 @@ func TestApplyIconThemeWritesEveryConsumerAndState(t *testing.T) {
 		filepath.Join(config, "gtk-3.0", "settings.ini"): {"gtk-theme-name=KeepGtk3", "gtk-icon-theme-name=pretty"},
 		filepath.Join(config, "gtk-4.0", "settings.ini"): {"gtk-theme-name=KeepGtk4", "gtk-icon-theme-name=pretty"},
 		filepath.Join(config, "qt6ct", "qt6ct.conf"):     {"style=Fusion", "icon_theme=pretty", "general=KeepQt"},
-		filepath.Join(config, "kdeglobals"):              {"ColorScheme=KeepKDE", "[Icons]", "Theme=pretty"},
 	}
 	for path, wants := range checks {
 		body, err := os.ReadFile(path)

@@ -120,7 +120,9 @@ Singleton {
 
     // presets.sh holds its full theming pass until this file exists.
     function _markSettled() {
-        Quickshell.execDetached(["touch", `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/ii-preset-settled`]);
+        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        if (runtimeDir.length > 0)
+            Quickshell.execDetached(["touch", `${runtimeDir}/ii-preset-settled`]);
     }
 
     function _finish() {

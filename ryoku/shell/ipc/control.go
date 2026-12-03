@@ -191,9 +191,13 @@ func (d *daemon) hub(sub, section string) string {
 			}
 			// -o, or the Hub's own children inherit the locked descriptor:
 			// one detached grandchild (ryostore, a kitty, xdg-open) then held
-			// /tmp/ryoku-hub.lock for the rest of the session and every later
+			// XDG_RUNTIME_DIR/ryoku-hub.lock for the rest of the session and every later
 			// open silently did nothing.
-			argv := append([]string{"-n", "-o", "/tmp/ryoku-hub.lock", "qs"}, hubSelect()...)
+			lockPath, err := runtimeSocketPath("ryoku-hub.lock")
+			if err != nil {
+				return
+			}
+			argv := append([]string{"-n", "-o", lockPath, "qs"}, hubSelect()...)
 			cmd := exec.Command("flock", argv...)
 			if err := cmd.Start(); err != nil {
 				return

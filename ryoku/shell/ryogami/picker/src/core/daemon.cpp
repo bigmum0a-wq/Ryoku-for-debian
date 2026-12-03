@@ -1,12 +1,16 @@
 #include "daemon.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QPointer>
 #include <QJsonDocument>
 #include <QLocalSocket>
 #include <QProcessEnvironment>
 #include <QTimer>
+
+#include <unistd.h>
 
 Daemon *Daemon::s_instance = nullptr;
 
@@ -41,9 +45,17 @@ QString Daemon::socketPath()
 {
     const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     const QString runtime = env.value(QStringLiteral("XDG_RUNTIME_DIR"));
-    if (!runtime.isEmpty())
-        return QDir(runtime).filePath(QStringLiteral("ryogami.sock"));
-    return QStringLiteral("/tmp/ryogami.sock");
+    if (runtime.isEmpty() || !QDir::isAbsolutePath(runtime))
+        return {};
+
+    const QFileInfo info(runtime);
+    const QFile::Permissions shared = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup
+        | QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+    if (!info.isDir() || info.isSymLink() || info.ownerId() != static_cast<uint>(geteuid())
+        || (info.permissions() & shared) != QFile::Permissions{})
+        return {};
+
+    return QDir(runtime).filePath(QStringLiteral("ryogami.sock"));
 }
 
 bool Daemon::connected() const
@@ -55,7 +67,10 @@ void Daemon::connectToDaemon()
 {
     if (m_socket->state() != QLocalSocket::UnconnectedState)
         return;
-    m_socket->connectToServer(socketPath());
+    const QString path = socketPath();
+    if (path.isEmpty())
+        return;
+    m_socket->connectToServer(path);
 }
 
 void Daemon::onConnected()

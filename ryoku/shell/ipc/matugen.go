@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/godbus/dbus/v5"
 	wm "ryoku-wm"
 )
 
@@ -621,7 +620,7 @@ func (d *daemon) matugenApply(img string) error {
 
 	// Toolkit nudges so running apps re-read the regenerated configs. Hyprland is
 	// reloaded by the caller (paintWorker).
-	matugenReload(mode, d.kdePaletteEmitter())
+	matugenReload(mode)
 	return nil
 }
 
@@ -715,7 +714,7 @@ func (d *daemon) matugenApplyStatic(name string) error {
 	k := readMatugenKnobs()
 	fixed := matugenShellPalette(shell)
 	matugenRenderTemplates(fixed, fixed, fixed, staticPaletteMode(shell), k, false)
-	matugenReload(staticPaletteMode(shell), d.kdePaletteEmitter())
+	matugenReload(staticPaletteMode(shell))
 	// A catalog theme has no ramps, so the last wallpaper's are now wrong. The
 	// file's absence is the gate: Ink re-lights the theme's own roles instead.
 	_ = os.Remove(matugenTonesPath())
@@ -1112,7 +1111,7 @@ func templateGroup(block string) string {
 		return "gtk"
 	case "vesktop", "equibop":
 		return "discord"
-	case "qt6ct", "kde":
+	case "qt6ct":
 		return "qt"
 	case "hypr":
 		return "hyprland"
@@ -1347,14 +1346,7 @@ func syncGsettingsEnabled() bool {
 	return os.Getenv("RYOKU_SESSION_KEY") == ""
 }
 
-func writeKdeglobalsEnabled() bool {
-	if os.Getenv("RYOKU_WRITE_KDEGLOBALS") == "1" {
-		return true
-	}
-	return os.Getenv("RYOKU_SESSION_KEY") == ""
-}
-
-func matugenReload(mode string, emitter kdePaletteSignalEmitter) {
+func matugenReload(mode string) {
 	if syncGsettingsEnabled() {
 		scheme := "prefer-dark"
 		if mode == "light" {
@@ -1365,9 +1357,6 @@ func matugenReload(mode string, emitter kdePaletteSignalEmitter) {
 		if name := resolveGtkTheme(mode); name != "" {
 			matugenNudgeGtk(name)
 		}
-	}
-	if writeKdeglobalsEnabled() {
-		applyKdeColors(emitter)
 	}
 	_ = runCommand("pkill", "-USR1", "-x", "kitty")
 	nudgePalette()
@@ -1461,144 +1450,6 @@ func applyGnomeAccent() {
 		return
 	}
 	_ = runCommand("gsettings", "set", "org.gnome.desktop.interface", "accent-color", name)
-}
-
-// kdeglobalsPath is the file KColorScheme reads an app's colours from.
-func kdeglobalsPath() string {
-	return filepath.Join(matugenConfigHome(), "kdeglobals")
-}
-
-// matugenKdeColorsPath is the rendered colour groups waiting to be merged.
-func matugenKdeColorsPath() string {
-	return filepath.Join(matugenCacheHome(), "ryoku", "kdeglobals-colors.conf")
-}
-
-// kdeOwnedGroup reports whether a kdeglobals group is one the palette replaces.
-// Everything else in the file, the fonts, the icon theme, the widget style and
-// the dialog state KDE apps write for themselves, belongs to the user and is
-// copied through untouched.
-func kdeOwnedGroup(name string) bool {
-	return strings.HasPrefix(name, "Colors:") ||
-		strings.HasPrefix(name, "ColorEffects:") ||
-		name == "WM"
-}
-
-type kdePaletteSignalEmitter interface {
-	Emit(path dbus.ObjectPath, name string, values ...interface{}) error
-}
-
-// The tray owns the daemon's long-lived session-bus connection. Reusing it
-// avoids opening a new connection for every wallpaper repaint.
-func (d *daemon) kdePaletteEmitter() kdePaletteSignalEmitter {
-	if d == nil || d.tray == nil {
-		return nil
-	}
-	return d.tray.conn
-}
-
-// applyKdeColors merges the rendered colour groups into kdeglobals. KDE apps
-// (Dolphin, Ark, Gwenview, Kate) resolve their palette through KColorScheme
-// rather than the qt6ct one, so without this they paint at Qt's defaults: on a
-// dark scheme a white view background under the scheme's light text.
-//
-// Merged rather than written over, because kdeglobals is shared with the KDE
-// apps themselves. A file that does not exist yet is fine and yields a
-// colours-only one. Once the atomic rename succeeds, notifyChange makes running
-// apps re-read the palette.
-func applyKdeColors(emitter kdePaletteSignalEmitter) {
-	rendered, err := os.ReadFile(matugenKdeColorsPath())
-	if err != nil {
-		return
-	}
-	existing, err := os.ReadFile(kdeglobalsPath())
-	if err != nil && !os.IsNotExist(err) {
-		return
-	}
-
-	var out []string
-	for _, group := range parseIniGroups(string(existing)) {
-		if kdeOwnedGroup(group.name) {
-			continue
-		}
-		if group.name == "General" {
-			rows := group.rows[:0]
-			for _, row := range group.rows {
-				if row[0] == "ColorScheme" && row[1] == "Ryoku" {
-					continue
-				}
-				rows = append(rows, row)
-			}
-			group.rows = rows
-		}
-		out = append(out, renderIniGroup(group))
-	}
-	for _, group := range parseIniGroups(string(rendered)) {
-		out = append(out, renderIniGroup(group))
-	}
-
-	tmp := kdeglobalsPath() + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.Join(out, "\n")), 0o644); err != nil {
-		return
-	}
-	// Rename so a KDE app reading concurrently never sees half a palette.
-	if err := os.Rename(tmp, kdeglobalsPath()); err != nil {
-		_ = os.Remove(tmp)
-		return
-	}
-	if emitter != nil {
-		_ = emitter.Emit(
-			dbus.ObjectPath("/KGlobalSettings"),
-			"org.kde.KGlobalSettings.notifyChange",
-			int32(0),
-			int32(0),
-		)
-	}
-}
-
-type iniGroup struct {
-	name string
-	rows [][2]string
-}
-
-// parseIniGroups keeps group order and exact key spelling. Hand-rolled because
-// kdeglobals uses group names like [Colors:Header][Inactive] and case-sensitive
-// keys, neither of which a general INI reader round-trips.
-func parseIniGroups(s string) []iniGroup {
-	var groups []iniGroup
-	cur := -1
-	for _, line := range strings.Split(s, "\n") {
-		t := strings.TrimSpace(line)
-		switch {
-		case t == "" || strings.HasPrefix(t, "#"):
-		case strings.HasPrefix(t, "[") && strings.HasSuffix(t, "]"):
-			groups = append(groups, iniGroup{name: t[1 : len(t)-1]})
-			cur = len(groups) - 1
-		case cur >= 0:
-			if k, v, ok := strings.Cut(t, "="); ok {
-				groups[cur].rows = append(groups[cur].rows, [2]string{k, v})
-			}
-		}
-	}
-	return groups
-}
-
-func setIniRow(rows [][2]string, key, value string) [][2]string {
-	for i := range rows {
-		if rows[i][0] == key {
-			rows[i][1] = value
-			return rows
-		}
-	}
-	return append(rows, [2]string{key, value})
-}
-
-func renderIniGroup(g iniGroup) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "[%s]\n", g.name)
-	for _, r := range g.rows {
-		fmt.Fprintf(&b, "%s=%s\n", r[0], r[1])
-	}
-	return b.String()
 }
 
 // gnomeNamedAccents are libadwaita's nine named accents (contract C5), the only

@@ -12,6 +12,7 @@ Item {
     anchors.fill: parent
 
     required property var screenData
+    property string privateRuntimeDir: ""
     property var globalSel: null
     property bool capturing: false
     property bool ready: false
@@ -58,7 +59,9 @@ Item {
         Quickshell.env("XDG_CURRENT_DESKTOP"),
         Quickshell.env("NIRI_SOCKET"))
     property bool fallbackActive: false
-    readonly property string fallbackPath: "/tmp/ryoshot-fallback-" + scrName + ".png"
+    readonly property string fallbackPath: privateRuntimeDir.length > 0
+        ? privateRuntimeDir + "/ryoku-ryoshot-fallback-" + scrName.replace(/[^A-Za-z0-9._-]/g, "_") + ".png"
+        : ""
 
     function selectionBox() {
         if (selectedIndex === null || !model
@@ -165,6 +168,10 @@ Item {
 
     function startFallback() {
         if (overlay.fallbackActive || grimProc.running) return;
+        if (overlay.fallbackPath.length === 0) {
+            console.error("ryoshot: private runtime storage is unavailable; cannot save a capture frame");
+            return;
+        }
         console.log(overlay.forceFallback
             ? "ryoshot: using grim capture for " + overlay.scrName
             : "ryoshot: no screencopy frame for " + overlay.scrName + ", falling back to grim");
@@ -436,7 +443,7 @@ Item {
         id: pickProc
         stdout: StdioCollector { id: pickOut }
         function read() {
-            command = ["magick", "/tmp/ryoshot-pick.png", "-alpha", "off", "-format", "#%[hex:p{0,0}]", "info:"];
+            command = ["magick", overlay.privateRuntimeDir + "/ryoku-ryoshot-pick.png", "-alpha", "off", "-format", "#%[hex:p{0,0}]", "info:"];
             running = true;
         }
         onExited: (code) => {
@@ -447,8 +454,10 @@ Item {
     }
 
     function sampleAt(lx, ly) {
+        if (overlay.privateRuntimeDir.length === 0) return;
+        var pickPath = overlay.privateRuntimeDir + "/ryoku-ryoshot-pick.png";
         plateClip.rect = { x: Math.max(0, lx - 0.5), y: Math.max(0, ly - 0.5), w: 1, h: 1 };
-        plateClip.grab("/tmp/ryoshot-pick.png", function (ok) {
+        plateClip.grab(pickPath, function (ok) {
             if (ok) pickProc.read();
         }, Qt.size(1, 1));
     }

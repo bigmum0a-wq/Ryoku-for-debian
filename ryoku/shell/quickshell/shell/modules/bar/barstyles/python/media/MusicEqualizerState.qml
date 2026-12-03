@@ -47,11 +47,11 @@ MusicPlayerState {
         if (needsRestore) {
             root.lastEqUpdate = Date.now();
             if (root.savedEqData.preset && root.savedEqData.preset !== "Custom") {
-                root.execCmd(Caching.payloadDir + `/media/equalizer.sh preset ${root.savedEqData.preset}`);
+                root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "preset", root.savedEqData.preset]);
             } else {
                 for (var b = 1; b <= 10; b++) {
                     if (root.savedEqData["b" + b] !== undefined) {
-                        root.execCmd(Caching.payloadDir + `/media/equalizer.sh set_band ${b} ${root.savedEqData["b" + b]}`);
+                        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "set_band", b, root.savedEqData["b" + b]]);
                     }
                 }
             }
@@ -90,16 +90,13 @@ MusicPlayerState {
         eqLightningAnim.restart();
     }
 
-    function execCmd(cmdStr) {
-        var safeCmd = cmdStr.replace(/`/g, "\\`");
-        var p = Qt.createQmlObject(`
-            import Quickshell.Io
-            Process {
-                command: ["bash", "-c", \`${safeCmd}\`]
-                running: true
-                onExited: (exitCode) => destroy()
-            }
-        `, root);
+    function execArgs(args) {
+        var p = Qt.createQmlObject(
+            "import Quickshell.Io\nProcess { onExited: (exitCode) => destroy() }",
+            root
+        );
+        p.command = args.map(value => String(value));
+        p.running = true;
     }
 
     function applyPresetOptimistically(presetName) {
@@ -126,7 +123,7 @@ MusicPlayerState {
             root.lastEqUpdate = Date.now();
             
             root.triggerEqLightning();
-            execCmd(Caching.payloadDir + `/media/equalizer.sh preset ${presetName}`);
+            execArgs([Caching.payloadDir + "/media/equalizer.sh", "preset", presetName]);
         }
     }
 
@@ -139,7 +136,7 @@ MusicPlayerState {
         root.eqData = temp;
         root.savedEqData = Object.assign({}, temp);
         root.lastEqUpdate = Date.now();
-        root.execCmd(Caching.payloadDir + `/media/equalizer.sh set_balance ${temp.balance}`);
+        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "set_balance", temp.balance]);
     }
 
     function setAudioFlag(name, value) {
@@ -149,7 +146,7 @@ MusicPlayerState {
         root.eqData = temp;
         root.savedEqData = Object.assign({}, temp);
         root.lastEqUpdate = Date.now();
-        root.execCmd(Caching.payloadDir + `/media/equalizer.sh set_${name} ${temp[name]}`);
+        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "set_" + name, temp[name]]);
     }
 
     function setDynamics(value) {
@@ -159,7 +156,7 @@ MusicPlayerState {
         root.eqData = temp;
         root.savedEqData = Object.assign({}, temp);
         root.lastEqUpdate = Date.now();
-        root.execCmd(Caching.payloadDir + `/media/equalizer.sh set_dynamics ${value}`);
+        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "set_dynamics", value]);
     }
 
     function resetAudio() {
@@ -173,16 +170,16 @@ MusicPlayerState {
         root.audioTestRunning = false;
         audioTestTimer.stop();
         root.lastEqUpdate = Date.now();
-        root.execCmd(Caching.payloadDir + "/media/equalizer.sh reset_audio");
+        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "reset_audio"]);
     }
 
     function toggleAudioTest() {
         if (root.audioTestRunning) {
-            root.execCmd(Caching.payloadDir + "/media/equalizer.sh stop_test");
+            root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "stop_test"]);
             root.audioTestRunning = false;
             audioTestTimer.stop();
         } else {
-            root.execCmd(Caching.payloadDir + "/media/equalizer.sh test");
+            root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "test"]);
             root.audioTestRunning = true;
             audioTestTimer.restart();
         }

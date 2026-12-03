@@ -148,7 +148,7 @@ func TestLoginShellListOrderAndAppOwnership(t *testing.T) {
 
 func TestFileManagerListOrderAndRecommendation(t *testing.T) {
 	managers := fileManagers()
-	want := []string{"nautilus", "dolphin", "thunar"}
+	want := []string{"nautilus", "thunar"}
 	if len(managers) != len(want) {
 		t.Fatalf("file managers = %v, want %v", managers, want)
 	}
@@ -435,7 +435,7 @@ func TestInstallEnvCarriesProductChoicesAndDrops(t *testing.T) {
 	}
 	defaultSet := asSet(drops)
 	for _, want := range []string{
-		"chromium", "zen-browser-bin", "zsh", "blesh", "dolphin", "thunar",
+		"chromium", "zen-browser-bin", "zsh", "blesh", "thunar",
 	} {
 		if !defaultSet[want] {
 			t.Errorf("default drop list %q missing %s", drops, want)
@@ -492,7 +492,7 @@ func TestInstallEnvCarriesProductChoicesAndDrops(t *testing.T) {
 
 	m.picks["browser"] = "chromium"
 	m.picks["login-shell"] = "zsh"
-	m.picks["file-manager"] = "dolphin"
+	m.picks["file-manager"] = "thunar"
 	m.picks["rashin"] = "0"
 	m.keep = appDefaults()
 	m.keep["docker"] = false
@@ -517,7 +517,7 @@ func TestInstallEnvCarriesProductChoicesAndDrops(t *testing.T) {
 			t.Errorf("chosen product package %s appears in %q", keep, csv)
 		}
 	}
-	if !envHas(env, "RYOKU_FILE_MANAGER=dolphin") || !envHas(env, "RYOKU_RASHIN=0") {
+	if !envHas(env, "RYOKU_FILE_MANAGER=thunar") || !envHas(env, "RYOKU_RASHIN=0") {
 		t.Errorf("updated file-manager/Rashin choices missing from %v", env)
 	}
 	if hidden, ok := envValue(env, "RYOKU_HIDE_APPS"); !ok || hidden != "ryovm.desktop" {
@@ -598,14 +598,14 @@ func TestReviewNamesProductChoices(t *testing.T) {
 	m.flow = stepsForVariant("plain")
 	m.picks["browser"] = "chromium"
 	m.picks["login-shell"] = "zsh"
-	m.picks["file-manager"] = "dolphin"
+	m.picks["file-manager"] = "thunar"
 	m.picks["rashin"] = "1"
 	m.picks["gaming"] = "0"
 	m.keep = appDefaultsForVariant("plain")
 	m.keep["ryoport"] = false
 	body := stripSGR(m.reviewBody(100))
 	for _, want := range []string{
-		"browser", "Chromium", "shell", "Zsh", "files", "Dolphin",
+		"browser", "Chromium", "shell", "Zsh", "files", "Thunar",
 		"Rashin", "minus ryoport", "Gaming", "No",
 	} {
 		if !strings.Contains(body, want) {

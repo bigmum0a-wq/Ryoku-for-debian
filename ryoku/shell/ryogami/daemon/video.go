@@ -129,6 +129,16 @@ func (p *videoPlayer) Play(outputs []string, path, fit, tier string, onLive func
 			return
 		}
 		cache := livewallCachePath(path, src, capW, fps)
+		if cache != "" && file == path {
+			// Keep the poster frame up while the one-time low-priority encode
+			// runs. Never decode the original 4K/high-rate source as a fallback:
+			// live playback starts only from a cache produced for this output.
+			file = cacheLivewallSource(transcodeCtx, path, src, capW, fps, p.transcode)
+			if file == "" {
+				fmt.Fprintf(os.Stderr, "ryogami: optimized video unavailable for %s; keeping the still\n", path)
+				return
+			}
+		}
 		p.mu.Lock()
 		for _, output := range targets {
 			if p.slotGen[output] == gen {
@@ -136,9 +146,6 @@ func (p *videoPlayer) Play(outputs []string, path, fit, tier string, onLive func
 			}
 		}
 		p.mu.Unlock()
-		if cache != "" && file == path {
-			cacheLivewallSource(transcodeCtx, path, src, capW, fps, p.transcode)
-		}
 	}()
 }
 

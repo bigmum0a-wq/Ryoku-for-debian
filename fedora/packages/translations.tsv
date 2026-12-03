@@ -33,7 +33,6 @@ ddcutil	ddcutil	desktop
 desktop-file-utils	desktop-file-utils	desktop	
 dkms	dkms	desktop	
 docker	moby-engine	desktop	
-dolphin	dolphin	optional	
 dosfstools	dosfstools	system	
 dualsensectl	dualsensectl	optional	Ryoku-owned RPM.
 easyeffects	easyeffects	desktop	Python equalizer backend.
@@ -96,7 +95,6 @@ inter-font	rsms-inter-fonts	desktop
 iw	iw	desktop	
 iwd	iwd	desktop	
 jq	jq	desktop	
-kdialog	kdialog	optional	
 kdeconnect	kde-connect	optional	
 khal	khal	desktop	
 kitty	kitty	desktop	
@@ -170,7 +168,6 @@ pipewire	pipewire	desktop
 pipewire-alsa	pipewire-alsa	desktop	
 pipewire-audio	pipewire	desktop	
 pipewire-pulse	pipewire-pulseaudio	desktop	
-plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
 polkit	polkit	desktop	
@@ -239,7 +236,6 @@ starship	starship	desktop	Provided by a restricted COPR.
 steamcmd	-	optional	No Fedora package provides this Arch package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
-syntax-highlighting	kf6-syntax-highlighting	desktop	
 tesseract	tesseract	desktop	
 tesseract-data-eng	tesseract-langpack-eng	desktop	
 thunar	thunar	optional	

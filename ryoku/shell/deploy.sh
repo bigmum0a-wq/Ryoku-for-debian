@@ -238,7 +238,19 @@ acquire_power_cutover_lock() {
     say "cannot cut over lid policy: flock is unavailable" >&2
     return 1
   }
-  exec 8>"${XDG_RUNTIME_DIR:-/tmp}/ryoku-power-cutover.lock"
+  local runtime_dir="${XDG_RUNTIME_DIR:-}"
+  [[ -n "$runtime_dir" && "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" && -O "$runtime_dir" ]] || {
+    say "cannot cut over lid policy: a private XDG_RUNTIME_DIR is required" >&2
+    return 1
+  }
+  local runtime_mode
+  runtime_mode="$(stat -c '%a' -- "$runtime_dir")" || return 1
+  [[ "$runtime_mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$runtime_mode & 077) == 0 )) || {
+    say "cannot cut over lid policy: XDG_RUNTIME_DIR must not be accessible by other users" >&2
+    return 1
+  }
+  umask 077
+  exec 8>"$runtime_dir/ryoku-power-cutover.lock"
   flock 8
   power_cutover_lock_held=1
 }

@@ -179,7 +179,7 @@ ryoku_deploy_packages() {
     ryoku_drop_pkg "$package" || pkgs+=("$package")
   done
   # The base set already carries Nautilus. Repeating the selected packages here
-  # is harmless under --needed and also brings in Dolphin or Thunar when chosen.
+  # is harmless under --needed and also brings in Thunar when chosen.
   local -a file_packages=()
   local file_key="file-manager:$RYOKU_FILE_MANAGER"
   IFS=, read -ra file_packages <<<"${RYOKU_CHOICE_PACKAGES[$file_key]}"
@@ -474,7 +474,6 @@ ryoku_default_file_manager() {
         [[ -f /mnt/usr/share/applications/$d ]] && { desktop=$d; break; }
       done
       ;;
-    dolphin) command=dolphin; desktop=org.kde.dolphin.desktop ;;
     thunar) command=thunar; desktop=thunar.desktop ;;
   esac
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then

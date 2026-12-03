@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
+runtime_dir="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}"
 state_file="${RYOKU_RADIO_STATE_FILE:-$runtime_dir/ryoku-radio.json}"
 aside_file="${RYOKU_RADIO_ASIDE_FILE:-$runtime_dir/ryoku-radio-aside.json}"
 lock_file="${RYOKU_RADIO_LOCK_FILE:-$runtime_dir/ryoku-radio.lock}"

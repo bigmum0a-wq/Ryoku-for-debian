@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+func setPrivateRuntime(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	return dir
+}
+
 // readRunState decodes the published run-state file.
 func readRunState(t *testing.T) runState {
 	t.Helper()
@@ -25,7 +35,7 @@ func readRunState(t *testing.T) runState {
 // stages, at advances (marking earlier ones done), and progress tracks the
 // step states so the GUI shows a real bar, not a fake wave.
 func TestProgressStepsAdvance(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{}
 	p.begin(pkgSteps)
 	t.Cleanup(p.idle)
@@ -60,7 +70,7 @@ func TestProgressStepsAdvance(t *testing.T) {
 	}
 }
 func TestProgressPublishesVoidSnapshotSupport(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	t.Setenv("RYOKU_HOST_PKGMGR", "xbps")
 	p := &publisher{}
 	p.begin(pkgSteps)
@@ -77,7 +87,7 @@ func TestProgressPublishesVoidSnapshotSupport(t *testing.T) {
 
 // A logged line lands in the rolling ring, capped, and republishes.
 func TestProgressLogRing(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{}
 	p.begin(pkgSteps)
 	t.Cleanup(p.idle)
@@ -96,7 +106,7 @@ func TestProgressLogRing(t *testing.T) {
 // fail records the failed step, the reason, and preserves the pre-update
 // snapshot so the GUI can offer a one-click rollback.
 func TestProgressFailCarriesSnapshotAndError(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{}
 	p.begin(pkgSteps)
 	p.setSnapshot("42")
@@ -121,7 +131,7 @@ func TestProgressFailCarriesSnapshotAndError(t *testing.T) {
 // finish marks a terminal done state with full progress; idle clears it so the
 // island folds.
 func TestProgressFinishThenIdle(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{}
 	p.begin(gitSteps)
 	p.at("deploy")
@@ -139,7 +149,7 @@ func TestProgressFinishThenIdle(t *testing.T) {
 // never write the run-state: a "running" document with no live owner is what
 // pinned the Hub on a phantom update it could not leave.
 func TestNarrationOutsideARunLeavesRunStateAlone(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{}
 	p.logf("Removed %s: the target channel does not serve it", "ryoku-desktop-hyprland")
 	p.detailf("Fetching origin/main")
@@ -153,7 +163,7 @@ func TestNarrationOutsideARunLeavesRunStateAlone(t *testing.T) {
 // published: its start time, its narrative, and the steps already behind it,
 // with the step stage1 was on when it handed over counted as done.
 func TestStage2AdoptsTheRunStage1Published(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	stage1 := runState{
 		Phase: "running", PID: os.Getpid(), Started: 1000, Log: []string{"Updating 3 Ryoku package(s)"},
 		Steps: []runStep{
@@ -180,7 +190,7 @@ func TestStage2AdoptsTheRunStage1Published(t *testing.T) {
 	}
 
 	// another process's run is never adopted
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	stage1.PID = os.Getpid() + 1
 	writeState(stage1)
 	q := &publisher{}
@@ -191,7 +201,7 @@ func TestStage2AdoptsTheRunStage1Published(t *testing.T) {
 }
 
 func TestStage2KeepsFreshStartWhenLegacyRunHasNone(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	writeState(runState{
 		Phase: "running",
 		PID:   os.Getpid(),

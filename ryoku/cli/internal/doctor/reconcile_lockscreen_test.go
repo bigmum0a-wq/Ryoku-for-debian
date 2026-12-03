@@ -110,6 +110,9 @@ func TestGreeterScriptStale(t *testing.T) {
 
 func TestStageLockscreenHoldsGenerationGuard(t *testing.T) {
 	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	bin := filepath.Join(root, "bin")
 	logPath := filepath.Join(root, "events")
 	if err := os.MkdirAll(bin, 0o755); err != nil {

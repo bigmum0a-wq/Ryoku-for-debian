@@ -11,7 +11,7 @@ ShellRoot {
     property bool framePainted: false
 
     readonly property var firstScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-    readonly property string pinsDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku/pins"
+    readonly property string pinsDir: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku/pins" : ""
 
     function parseLines(text) {
         var out = [];

@@ -36,7 +36,8 @@ Item {
     function alpha(color, a) { return Qt.rgba(color.r, color.g, color.b, a); }
 
     function getStorageDir() {
-        return Quickshell.env("QS_RUN_FOCUSTIME") || ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/serpantinum/focustime");
+        const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        return Quickshell.env("QS_RUN_FOCUSTIME") || (runtimeDir ? `${runtimeDir}/serpantinum/focustime` : "");
     }
 
     QtObject {

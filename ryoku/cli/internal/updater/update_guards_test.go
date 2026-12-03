@@ -5,7 +5,7 @@ import "testing"
 // Only one `ryoku update` may run at a time: a held flock refuses a second
 // acquire, and releasing it frees the lock again.
 func TestAcquireUpdateLockBlocksSecond(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 
 	first, busy := acquireUpdateLock()
 	if busy != nil || first == nil {

@@ -33,6 +33,21 @@ const wallToneCols, wallToneRows = 8, 8
 // to stay one ffmpeg call.
 const wallToneSub = 4
 
+// seedLivePoster restores the shared still used by wallpaper-aware surfaces
+// after a shell daemon restart. The live compositor renderer can restore a
+// video before the palette worker receives its first change event.
+func seedLivePoster() {
+	wallpaper := readState()
+	if wallpaper == "" || !isVideo(wallpaper) || !isFile(wallpaper) {
+		return
+	}
+	frame := liveFrame(wallpaper)
+	if frame == "" || readState() != wallpaper {
+		return
+	}
+	publishLivePoster(frame)
+}
+
 // wallpaperTonePath is the map every wallpaper-floating surface watches.
 func wallpaperTonePath() string {
 	return filepath.Join(matugenCacheHome(), "ryoku", "wallpaper-tone.json")

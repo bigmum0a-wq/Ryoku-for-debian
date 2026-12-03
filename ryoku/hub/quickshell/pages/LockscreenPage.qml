@@ -136,7 +136,6 @@ Item {
     property bool fhwDetected: false
     property string fhwName: ""
     property bool fvaliditySupported: false
-    property bool fdriverInstalling: false
 
     function fpamReload() {
         pg.fpamLoading = true;
@@ -1005,24 +1004,6 @@ Item {
             pg.fpamReload();
         }
     }
-    Process {
-        id: validityInstallProc
-        command: ["pkexec", "/usr/bin/ryoku-fingerprint-validity-install"]
-        stderr: StdioCollector { id: validityInstallErr }
-        onExited: (code) => {
-            pg.fdriverInstalling = false;
-            if (code !== 0) {
-                pg.ferr = (validityInstallErr.text.trim() !== "")
-                    ? I18n.tr("Driver install failed: %1").arg(validityInstallErr.text.trim())
-                    : I18n.tr("Driver install was cancelled or failed.");
-            } else {
-                pg.ferr = "";
-            }
-            pg.freload();
-            pg.fpamReload();
-        }
-    }
-
     // ── head: eyebrow, Fraunces title + refresh, blurb, error line ──────────
     Column {
         id: head
@@ -1318,13 +1299,11 @@ Item {
                                 text: {
                                     if (pg.floading)
                                         return "";
-                                    if (pg.fdriverInstalling)
-                                        return I18n.tr("Installing open-fprintd + python-validity driver\u2026");
                                     if (!pg.fdaemon && !pg.fhwDetected)
                                         return I18n.tr("The fingerprint service is not running. Enroll anyway and it will start on demand.");
                                     if (!pg.fready && pg.fhwDetected) {
                                         if (pg.fvaliditySupported)
-                                            return I18n.tr("Your machine has a fingerprint sensor, but your current distribution does not detect it out-of-the-box. Install open-fprintd + python-validity to enable it?");
+                                            return I18n.tr("This reader needs an additional driver, but no signed Debian package is configured. Ryoku will not install an unpinned driver as administrator.");
                                         return I18n.tr("Your machine has a fingerprint sensor, but your current distribution's libfprint does not support it.");
                                     }
                                     if (!pg.fready)
@@ -1344,19 +1323,7 @@ Item {
                             visible: !pg.floading && (!pg.fdaemon || !pg.fready)
 
                             Btn {
-                                visible: !pg.fready && pg.fhwDetected && pg.fvaliditySupported
-                                enabled: !pg.fdriverInstalling
-                                text: pg.fdriverInstalling ? I18n.tr("INSTALLING\u2026") : I18n.tr("INSTALL DRIVER")
-                                compact: true
-                                onAct: {
-                                    pg.ferr = "";
-                                    pg.fdriverInstalling = true;
-                                    validityInstallProc.running = true;
-                                }
-                            }
-                            Btn {
                                 id: sensorRetry
-                                visible: !pg.fdriverInstalling
                                 text: I18n.tr("RETRY"); compact: true
                                 onAct: { pg.freload(); pg.fpamReload(); }
                             }

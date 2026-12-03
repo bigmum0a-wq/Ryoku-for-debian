@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/godbus/dbus/v5"
 )
 
 // TestMatugenArgs pins the argv the pipeline hands matugen for each knob
@@ -270,201 +268,13 @@ func TestTemplateGroup(t *testing.T) {
 	cases := map[string]string{
 		"gtk3": "gtk", "gtk4": "gtk",
 		"vesktop": "discord", "equibop": "discord",
-		"qt6ct": "qt", "kde": "qt", "hypr": "hyprland",
+		"qt6ct": "qt", "hypr": "hyprland",
 		"kitty": "kitty", "btop": "btop", "papirus": "papirus", "cava": "cava",
 	}
 	for block, want := range cases {
 		if got := templateGroup(block); got != want {
 			t.Errorf("templateGroup(%q) = %q, want %q", block, got, want)
 		}
-	}
-}
-
-type recordingKdeSignalEmitter struct {
-	path   dbus.ObjectPath
-	name   string
-	values []interface{}
-}
-
-func (e *recordingKdeSignalEmitter) Emit(path dbus.ObjectPath, name string, values ...interface{}) error {
-	e.path = path
-	e.name = name
-	e.values = append([]interface{}(nil), values...)
-	return nil
-}
-
-// TestApplyKdeColors is the merge contract: the colour groups come from the
-// render, and everything else in kdeglobals is the user's and survives. The
-// fixture carries the two shapes a general INI reader gets wrong, the
-// [Colors:Header][Inactive] group name and case-sensitive keys, because
-// mangling either would silently drop a user's settings.
-func TestApplyKdeColors(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
-
-	mustWrite := func(path, body string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	mustWrite(kdeglobalsPath(), `[General]
-ColorScheme=SomethingElse
-font=Comic Sans,11
-
-[Icons]
-Theme=breeze-dark
-
-[KDE]
-widgetStyle=Darkly
-
-[Colors:View]
-BackgroundNormal=#ffffff
-
-[Colors:Header][Inactive]
-BackgroundNormal=#ffffff
-`)
-	mustWrite(matugenKdeColorsPath(), `[Colors:View]
-BackgroundNormal=#101010
-BackgroundAlternate=#181818
-
-[Colors:Header][Inactive]
-BackgroundNormal=#101010
-
-[WM]
-activeBackground=#202020
-`)
-
-	emitter := &recordingKdeSignalEmitter{}
-	applyKdeColors(emitter)
-
-	b, err := os.ReadFile(kdeglobalsPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := string(b)
-
-	for _, want := range []string{
-		"font=Comic Sans,11",        // the user's font
-		"Theme=breeze-dark",         // the user's icon theme
-		"widgetStyle=Darkly",        // the user's widget style
-		"ColorScheme=SomethingElse", // the user's selected named scheme
-		"BackgroundNormal=#101010",
-		"BackgroundAlternate=#181818",
-		"[Colors:Header][Inactive]",
-		"activeBackground=#202020",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("kdeglobals missing %q; got:\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "#ffffff") {
-		t.Errorf("stale colour survived the merge; got:\n%s", out)
-	}
-	if emitter.path != dbus.ObjectPath("/KGlobalSettings") {
-		t.Errorf("palette signal path = %q, want /KGlobalSettings", emitter.path)
-	}
-	if emitter.name != "org.kde.KGlobalSettings.notifyChange" {
-		t.Errorf("palette signal name = %q, want org.kde.KGlobalSettings.notifyChange", emitter.name)
-	}
-	if !slices.Equal(emitter.values, []interface{}{int32(0), int32(0)}) {
-		t.Errorf("palette signal values = %#v, want int32(0), int32(0)", emitter.values)
-	}
-}
-
-// TestApplyKdeColorsWithoutKdeglobals covers the machine that has never run a
-// KDE app: no kdeglobals yet, so the merge writes a colours-only one instead of
-// skipping.
-func TestApplyKdeColorsWithoutKdeglobals(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
-
-	path := matugenKdeColorsPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("[Colors:View]\nBackgroundNormal=#101010\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(kdeglobalsPath()), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	applyKdeColors(nil)
-
-	b, err := os.ReadFile(kdeglobalsPath())
-	if err != nil {
-		t.Fatalf("kdeglobals not created: %v", err)
-	}
-	if !strings.Contains(string(b), "BackgroundNormal=#101010") {
-		t.Errorf("colours not written; got:\n%s", b)
-	}
-}
-
-// TestApplyKdeColorsForeignSectionSurvives proves the merge only claims the
-// colour groups: a section Ryoku knows nothing about, and the user's font,
-// come through byte for byte while the palette lands.
-func TestApplyKdeColorsForeignSectionSurvives(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
-
-	mustWrite := func(path, body string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	mustWrite(kdeglobalsPath(), `[General]
-font=Comic Sans,11
-ColorScheme=Ryoku
-
-[SomeSection]
-key=value
-
-[Colors:View]
-BackgroundNormal=#ffffff
-`)
-	mustWrite(matugenKdeColorsPath(), `[Colors:View]
-BackgroundNormal=#101010
-`)
-
-	applyKdeColors(nil)
-
-	b, err := os.ReadFile(kdeglobalsPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := string(b)
-
-	for _, want := range []string{
-		"[SomeSection]",
-		"key=value",
-		"font=Comic Sans,11",
-		"BackgroundNormal=#101010",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("kdeglobals missing %q; got:\n%s", want, out)
-		}
-	}
-	if strings.Contains(out, "#ffffff") {
-		t.Errorf("stale colour survived the merge; got:\n%s", out)
-	}
-	if strings.Contains(out, "ColorScheme=Ryoku") {
-		t.Errorf("obsolete Ryoku named scheme survived the merge; got:\n%s", out)
 	}
 }
 
@@ -520,8 +330,6 @@ output_path = "~/g3"
 output_path = "~/g4"
 [templates.vesktop]
 output_path = "~/v"
-[templates.kde]
-output_path = "~/kde"
 `
 	on := map[string]bool{"gtk": false, "discord": true, "qt": true}
 	got := filterMatugenConfig(apps, func(g string) bool { return on[g] })
@@ -531,8 +339,8 @@ output_path = "~/kde"
 	if !strings.Contains(got, "[templates.vesktop]") {
 		t.Errorf("discord enabled but vesktop dropped:\n%s", got)
 	}
-	if !strings.Contains(got, "[templates.kde]") {
-		t.Errorf("qt enabled but the kde block dropped:\n%s", got)
+	if strings.Contains(got, "[templates.kde]") {
+		t.Errorf("retired KDE template was rendered:\n%s", got)
 	}
 }
 
@@ -555,7 +363,7 @@ func TestMatugenReload(t *testing.T) {
 		return false
 	}
 
-	matugenReload("dark", nil)
+	matugenReload("dark")
 	if !has("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark") {
 		t.Errorf("dark: color-scheme prefer-dark not set; got %v", *got)
 	}
@@ -574,7 +382,7 @@ func TestMatugenReload(t *testing.T) {
 	}
 
 	*got = nil
-	matugenReload("light", nil)
+	matugenReload("light")
 	if !has("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-light") {
 		t.Errorf("light: color-scheme prefer-light not set; got %v", *got)
 	}
@@ -591,7 +399,7 @@ func TestMatugenReloadSystemNoGtkTheme(t *testing.T) {
 	got := gtkReloadEnv(t,
 		`{"gtkTheme":"system","gnomeAccent":false}`,
 		`{"primary":"#3584e4"}`)
-	matugenReload("light", nil)
+	matugenReload("light")
 	for _, c := range *got {
 		if len(c) >= 5 && c[0] == "gsettings" && c[4] == "gtk-theme" {
 			t.Errorf("system: wrote gtk-theme %v", c)
@@ -687,6 +495,9 @@ func TestNearestGnomeAccent(t *testing.T) {
 // TestApplyFont proves a proportional UI choice never leaks into terminal
 // configuration, while an explicit terminal family is still honoured.
 func TestApplyFont(t *testing.T) {
+	// This test exercises the GNOME settings path regardless of whether the
+	// test runner itself is currently inside a Ryoku session.
+	t.Setenv("RYOKU_SYNC_GSETTINGS", "1")
 	configHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", configHome)
 	if err := os.MkdirAll(filepath.Join(configHome, "kitty"), 0o755); err != nil {
@@ -1059,6 +870,8 @@ func writeFile(t *testing.T, path, body string) {
 // writes no file, exercising the absent-file defaults.
 func gtkReloadEnv(t *testing.T, themeJSON, colorsJSON string) *[][]string {
 	t.Helper()
+	// Keep GTK reload tests deterministic when run from a Ryoku desktop session.
+	t.Setenv("RYOKU_SYNC_GSETTINGS", "1")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))

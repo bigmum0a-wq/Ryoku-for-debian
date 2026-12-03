@@ -82,9 +82,7 @@ ExpressiveCardWidget {
 
     Process {
         id: picker
-        command: ["bash", "-c",
-            "if command -v kdialog >/dev/null 2>&1; then kdialog --getopenfilename \"$HOME\" --multiple 2>/dev/null | tr '\\n' '|'; "
-            + "elif command -v zenity >/dev/null 2>&1; then zenity --file-selection --multiple --separator '|' 2>/dev/null; fi"]
+        command: ["zenity", "--file-selection", "--multiple", "--separator", "|"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const paths = this.text.trim().split("|").map(s => s.trim()).filter(s => s.length > 0);

@@ -2,6 +2,7 @@
 # region -> QR. grim+slurp grab, zbarimg decodes, wl-copy stores, URLs get
 # xdg-open. --file IMAGE skips the grab.
 set -euo pipefail
+umask 077
 
 app="QR Code"
 need() { command -v "$1" >/dev/null 2>&1 || { notify-send -u normal "$app" "$1 is not installed"; exit 1; }; }
@@ -18,7 +19,7 @@ for c in zbarimg wl-copy notify-send xdg-open; do need "$c"; done
 tmp="$input_file"
 if [[ -z $tmp ]]; then
   for c in grim slurp; do need "$c"; done
-  tmp="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/ryoku-qr.XXXXXX.png")"
+  tmp="$(mktemp "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-qr.XXXXXX.png")"
   trap 'rm -f "$tmp"' EXIT
 fi
 

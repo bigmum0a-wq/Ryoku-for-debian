@@ -23,6 +23,9 @@ def overlay_dir():
     configured = os.environ.get("RYOKU_SHIMA_PATCH_DIR")
     if configured:
         return Path(configured)
+    packaged = Path("/usr/share/ryoku/shima-overlay")
+    if packaged.is_dir():
+        return packaged
     config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     return config_home / "quickshell" / "shima-overlay"
 

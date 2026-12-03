@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Resolve and safely remove an installed application by its desktop entry."""
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("GioUnix", "2.0")
+from gi.repository import GioUnix, GLib
+
+
+PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9+_.:@~-]*$")
+FLATPAK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)+$")
+SNAP_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+STASH_ID_RE = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9._-]+$")
+
+
+def run(argv, timeout=15):
+    try:
+        return subprocess.run(argv, text=True, capture_output=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return subprocess.CompletedProcess(argv, 127, "", str(error))
+
+
+def desktop_app(desktop_id, launcher_path):
+    candidates = []
+    if launcher_path:
+        path = Path(launcher_path).expanduser()
+        if path.is_absolute() and path.is_file() and path.suffix.lower() == ".desktop":
+            candidates.append(lambda: GioUnix.DesktopAppInfo.new_from_filename(str(path)))
+    raw_id = str(desktop_id or "").strip()
+    if raw_id.startswith("desktop:"):
+        path = Path(raw_id[len("desktop:"):]).expanduser()
+        if path.is_absolute() and path.is_file() and path.suffix.lower() == ".desktop":
+            candidates.append(lambda: GioUnix.DesktopAppInfo.new_from_filename(str(path)))
+    if raw_id:
+        candidates.append(lambda: GioUnix.DesktopAppInfo.new(raw_id))
+        if not raw_id.lower().endswith(".desktop"):
+            candidates.append(lambda: GioUnix.DesktopAppInfo.new(raw_id + ".desktop"))
+    for get_app in candidates:
+        try:
+            app = get_app()
+            if app is not None:
+                return app
+        except (GLib.Error, TypeError, ValueError):
+            pass
+    return None
+
+
+def desktop_string(app, key):
+    try:
+        return GioUnix.DesktopAppInfo.get_string(app, key) or ""
+    except (GLib.Error, TypeError, AttributeError):
+        return ""
+
+
+def package_manager():
+    result = run(["ryoku-host", "capabilities"])
+    if result.returncode != 0:
+        return ""
+    try:
+        manager = json.loads(result.stdout).get("packageManager", "")
+    except (ValueError, AttributeError):
+        return ""
+    return manager if manager in ("apt", "pacman", "dnf", "xbps") else ""
+
+
+def package_owner(path):
+    if not path or not Path(path).is_absolute():
+        return ""
+    result = run(["ryoku-host", "pkg", "owner", path])
+    owner = result.stdout.strip().splitlines()
+    if result.returncode != 0 or len(owner) != 1 or not PACKAGE_RE.fullmatch(owner[0]):
+        return ""
+    installed = run(["ryoku-host", "pkg", "installed", owner[0]])
+    return owner[0] if installed.returncode == 0 else ""
+
+
+def stash_match(app_id, desktop_file, executable):
+    store = Path.home() / ".local/share/ryoku-apps"
+    if not store.is_dir():
+        return None
+    desktop_real = os.path.realpath(desktop_file) if desktop_file else ""
+    executable_real = os.path.realpath(executable) if executable else ""
+    for manifest in store.glob(".stash-*.manifest"):
+        values = {}
+        try:
+            for line in manifest.read_text(encoding="utf-8").splitlines():
+                key, separator, value = line.partition("\t")
+                if separator:
+                    values[key] = value
+        except OSError:
+            continue
+        app = values.get("id", manifest.name[len(".stash-"):-len(".manifest")])
+        if not STASH_ID_RE.fullmatch(app or ""):
+            continue
+        payload = values.get("payload", "")
+        desktop = values.get("desktop", "")
+        if not payload:
+            continue
+        payload_real = os.path.realpath(payload)
+        if not (payload_real == executable_real
+                or desktop_real and desktop and desktop_real == os.path.realpath(desktop)):
+            continue
+        if not Path(payload_real).exists():
+            continue
+        return {"source": "ryoku-appimage", "identifier": app,
+                "label": values.get("name", app), "payload": payload_real,
+                "desktopFile": desktop, "iconFile": values.get("icon", "")}
+    return None
+
+
+def flatpak_installation(app_id, desktop_file):
+    if not shutil.which("flatpak") or not FLATPAK_ID_RE.fullmatch(app_id or ""):
+        return None
+    result = run(["flatpak", "list", "--app", "--columns=application,installation"])
+    if result.returncode != 0:
+        return None
+    desktop_real = os.path.realpath(desktop_file) if desktop_file else ""
+    if not desktop_real:
+        return None
+    matches = []
+    for line in result.stdout.splitlines():
+        fields = line.strip().split("\t")
+        if len(fields) < 2 or fields[0] != app_id:
+            continue
+        name = fields[1].strip()
+        kind = name.lower()
+        if kind in ("user", "system"):
+            location_args = ["--" + kind]
+            installation = {"scope": kind}
+        elif name and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+            location_args = ["--installation=" + name]
+            installation = {"scope": "custom", "installation": name}
+        else:
+            continue
+
+        info = run(["flatpak", "info", "--show-location", *location_args, app_id])
+        if info.returncode != 0:
+            continue
+        app_location = os.path.realpath(info.stdout.strip())
+        exports = os.path.realpath(os.path.join(app_location, "export", "share", "applications"))
+        if desktop_real.startswith(exports.rstrip(os.sep) + os.sep):
+            matches.append(installation)
+
+    return matches[0] if len(matches) == 1 else None
+
+
+def resolve(desktop_id, launcher_path):
+    app = desktop_app(desktop_id, launcher_path)
+    if app is None:
+        return {"available": False, "reason": "The application desktop entry could not be resolved."}
+    desktop_file = GioUnix.DesktopAppInfo.get_filename(app) or launcher_path or ""
+    executable = app.get_executable() or ""
+    label = app.get_name() or desktop_id or Path(desktop_file).stem
+    snap = desktop_string(app, "X-SnapInstanceName")
+    if not snap:
+        match = re.match(r"snap\.([A-Za-z0-9][A-Za-z0-9-]*)\.", Path(desktop_file).name)
+        snap = match.group(1) if match else ""
+    real_desktop = os.path.realpath(desktop_file) if desktop_file else ""
+    snap_export_roots = (
+        "/var/lib/snapd/desktop/applications/",
+        "/usr/share/applications/snap-desktop/",
+        str(Path.home() / ".local/share/snapd/desktop/applications/")
+    )
+    snap_launcher = any(real_desktop.startswith(os.path.realpath(path).rstrip("/") + "/")
+                        for path in snap_export_roots)
+    if snap and SNAP_ID_RE.fullmatch(snap) and snap_launcher and shutil.which("snap") \
+            and run(["snap", "list", snap]).returncode == 0:
+        return {"available": True, "source": "snap", "identifier": snap,
+                "label": label, "desktopFile": desktop_file}
+
+    flatpak_id = desktop_string(app, "X-Flatpak")
+    if not flatpak_id and executable in ("flatpak", "/usr/bin/flatpak"):
+        flatpak_id = desktop_string(app, "X-Flatpak-RenamedFrom")
+    installation = flatpak_installation(flatpak_id, desktop_file)
+    if installation:
+        return {"available": True, "source": "flatpak", "identifier": flatpak_id,
+                **installation, "label": label, "desktopFile": desktop_file}
+
+    managed = stash_match(desktop_id, desktop_file, executable)
+    if managed:
+        managed.update({"available": True, "label": label, "desktopFile": desktop_file})
+        return managed
+
+    manager = package_manager()
+    package = package_owner(desktop_file)
+    if not package and executable:
+        exe_path = executable if os.path.isabs(executable) else shutil.which(executable)
+        if exe_path and not os.path.realpath(exe_path).startswith(str(Path.home()) + "/"):
+            package = package_owner(os.path.realpath(exe_path))
+    if manager and package:
+        return {"available": True, "source": "system-package", "identifier": package,
+                "manager": manager, "label": label, "desktopFile": desktop_file}
+    return {"available": False,
+            "reason": "No installed package manager or Ryoku-managed AppImage could be verified for this launcher.",
+            "desktopFile": desktop_file, "label": label}
+
+
+def removal_plan(source):
+    kind = source["source"]
+    identifier = source["identifier"]
+    if kind == "ryoku-appimage":
+        details = ["Application payload: " + source["payload"]]
+        if source.get("desktopFile"):
+            details.append("Generated launcher: " + source["desktopFile"])
+        if source.get("iconFile"):
+            details.append("Generated icon: " + source["iconFile"])
+        details.append("Other Ryoku-generated launchers and icons linked to this payload will also be removed.")
+        details.append("Ryoku keeps the application's user data.")
+        return details
+    if kind == "snap":
+        return ["Snap package: " + identifier,
+                "The Snap manager handles its own package data and retained snapshots."]
+    if kind == "flatpak":
+        location = source.get("installation", source.get("scope", "system"))
+        return [f"Flatpak application: {identifier} ({location} installation)",
+                "Related runtimes and application data will be kept."]
+    manager = source["manager"]
+    if manager == "apt":
+        result = run(["apt-get", "--simulate", "remove", "--", identifier], timeout=120)
+        if result.returncode != 0:
+            raise RuntimeError((result.stderr or result.stdout).strip()
+                               or "APT could not prepare a removal preview.")
+        packages = [line.split()[1] for line in result.stdout.splitlines()
+                    if line.startswith("Remv ") and len(line.split()) > 1]
+        return packages or ["APT package: " + identifier]
+    if manager == "pacman":
+        return ["Pacman package: " + identifier,
+                "Pacman will remove this target only; it will stop if another package requires it."]
+    if manager == "dnf":
+        command = "dnf5" if shutil.which("dnf5") else "dnf"
+        result = run([command, "remove", "--assumeno",
+                      "--setopt=clean_requirements_on_remove=False", identifier], timeout=120)
+        output = result.stdout + "\n" + result.stderr
+        lines = [line.strip() for line in output.splitlines()
+                 if line.strip() and not line.strip().startswith("Last metadata expiration")]
+        lowered = output.lower()
+        has_removal = ("removing:" in lowered or "packages to remove:" in lowered
+                       or re.search(r"\bremove\s+\d+\s+packages?\b", lowered) is not None)
+        names_target = any(token == identifier or token.startswith(identifier + ".")
+                           for line in lines for token in line.split())
+        has_error = any(line.lstrip().lower().startswith(("error:", "failed:", "cannot "))
+                        for line in output.splitlines())
+        if has_error or not has_removal or not names_target:
+            raise RuntimeError((output.strip() or "DNF did not provide a verifiable removal transaction.")[:1200])
+        return lines
+    if manager == "xbps":
+        result = run(["xbps-remove", "-n", identifier], timeout=120)
+        lines = [line.strip() for line in (result.stdout + "\n" + result.stderr).splitlines()
+                 if line.strip()]
+        if result.returncode != 0 or not lines:
+            raise RuntimeError((result.stderr or result.stdout).strip()
+                               or "XBPS could not prepare a removal preview.")
+        return lines
+    return ["Package: " + identifier]
+
+
+def remove(source):
+    kind = source["source"]
+    identifier = source["identifier"]
+    if kind == "ryoku-appimage":
+        argv = ["stash-install.sh", "uninstall", identifier]
+    elif kind == "snap":
+        argv = ["pkexec", "snap", "remove", identifier]
+    elif kind == "flatpak":
+        argv = ["flatpak", "uninstall", "--assumeyes", "--no-related"]
+        if source["scope"] in ("user", "system"):
+            argv.append("--" + source["scope"])
+        else:
+            installation = source.get("installation", "")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", installation):
+                raise RuntimeError("The Flatpak installation could not be identified safely.")
+            argv.append("--installation=" + installation)
+        argv.append(identifier)
+        if source["scope"] == "system" or source.get("scope") == "custom":
+            argv.insert(0, "pkexec")
+    elif kind == "system-package":
+        argv = ["pkexec", "ryoku-host", "pkg", "remove", identifier]
+    else:
+        raise ValueError("Unrecognized application source")
+    if argv[0] == "pkexec" and not shutil.which("pkexec"):
+        raise RuntimeError("The system authorization prompt (pkexec) is unavailable.")
+    result = run(argv, timeout=1800)
+    if result.returncode != 0:
+        message = (result.stderr or result.stdout).strip() or f"Removal failed with exit code {result.returncode}."
+        raise RuntimeError(message)
+    return {"ok": True, "message": "Application removed through its owning manager."}
+
+
+def source_matches(expected, actual):
+    if not isinstance(expected, dict) or not all(key in expected for key in ("source", "identifier", "desktopFile")):
+        return False
+    identity_keys = ("source", "identifier", "manager", "scope", "installation",
+                     "desktopFile", "payload", "iconFile")
+    return all(key in expected and expected.get(key) == actual.get(key)
+               for key in identity_keys if key in actual)
+
+
+def main(argv):
+    if len(argv) not in (2, 3, 4) or argv[0] not in ("resolve", "plan", "remove"):
+        raise ValueError("Usage: ryoku-app-source resolve|plan <desktop-id> [launcher-path] [expected-source-json] | remove <desktop-id> [launcher-path] <expected-source-json>")
+    verb, desktop_id = argv[0], argv[1]
+    if verb == "remove" and len(argv) != 4:
+        raise ValueError("Removal requires the verified source returned by the preview.")
+    launcher_path = argv[2] if len(argv) >= 3 else ""
+    expected = None
+    if len(argv) == 4:
+        if verb not in ("plan", "remove"):
+            raise ValueError("An expected source is only accepted for preview and removal.")
+        try:
+            expected = json.loads(argv[3])
+        except ValueError as error:
+            raise ValueError("The confirmed application source is invalid.") from error
+    source = resolve(desktop_id, launcher_path)
+    if not source.get("available"):
+        return source
+    if verb == "plan":
+        if expected is not None and not source_matches(expected, source):
+            raise RuntimeError("The application's source changed while preparing the removal preview. Check it again.")
+        source["removals"] = removal_plan(source)
+        return source
+    if verb == "remove":
+        if expected is not None and not source_matches(expected, source):
+            raise RuntimeError("The application's source changed after the removal preview. Check it again before removing.")
+        return remove(source)
+    return source
+
+
+if __name__ == "__main__":
+    try:
+        result = main(sys.argv[1:])
+        print(json.dumps(result, ensure_ascii=False))
+        sys.exit(0 if result.get("available", result.get("ok", False)) else 1)
+    except (ValueError, RuntimeError) as error:
+        print(json.dumps({"available": False, "ok": False, "reason": str(error)}, ensure_ascii=False))
+        sys.exit(1)

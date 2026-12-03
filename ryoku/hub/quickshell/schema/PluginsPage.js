@@ -10,7 +10,7 @@
 // detects in its .so; those are built by the page, not listed here.
 
 var plugins = [
-    { "id": "hyprbars", "tab": "Title bars" },
+    { "id": "hyprbars", "tab": "Window buttons" },
     { "id": "hyprglass", "tab": "Glass" },
     { "id": "imgborders", "tab": "Image borders" },
     { "id": "dynamic-cursors", "tab": "Cursor motion" },

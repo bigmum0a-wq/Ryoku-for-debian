@@ -123,7 +123,7 @@ Item {
                                         
                                         root.lastEqUpdate = Date.now();
                                         
-                                        root.execCmd(Caching.payloadDir + `/media/equalizer.sh set_band ${modelData.idx} ${Math.round(value)}`);
+                                        root.execArgs([Caching.payloadDir + "/media/equalizer.sh", "set_band", modelData.idx, Math.round(value)]);
                                     }
                                 }
 

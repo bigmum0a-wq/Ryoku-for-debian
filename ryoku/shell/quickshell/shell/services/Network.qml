@@ -102,7 +102,7 @@ Singleton {
     signal replied(int id, bool ok, string error)
     property int nextCallId: 1
 
-    readonly property string sockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+    readonly property string sockPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
 
     function apply(line) {
         try {

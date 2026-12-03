@@ -281,7 +281,6 @@ var browserPackage = func() map[string]string {
 
 var fileManagerDesktop = map[string]string{
 	"nautilus": "org.gnome.Nautilus.desktop",
-	"dolphin":  "org.kde.dolphin.desktop",
 	"thunar":   "thunar.desktop",
 }
 

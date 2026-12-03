@@ -31,6 +31,7 @@ Singleton {
     readonly property string configPath: FileUtils.trimFileProtocol(config)
     readonly property string statePath: FileUtils.trimFileProtocol(state)
     readonly property string cachePath: FileUtils.trimFileProtocol(cache)
+    readonly property string runtimePath: Quickshell.env("XDG_RUNTIME_DIR") || ""
     readonly property string genericCachePath: FileUtils.trimFileProtocol(genericCache)
     readonly property string documentsPath: FileUtils.trimFileProtocol(documents)
     readonly property string downloadsPath: FileUtils.trimFileProtocol(downloads)
@@ -80,7 +81,7 @@ Singleton {
     // The live wallpaper palette the daemon publishes; the family's theme
     // loader reads this M3 role file exactly as it read the generated one.
     property string generatedMaterialThemePath: `${root.cachePath}/ryoku/colors.json`
-    property string tempImages: "/tmp/ryoku-inir/media/images"
+    property string tempImages: root.runtimePath ? `${root.runtimePath}/ryoku-inir/media/images` : ""
     property string booruPreviews: `${root.cachePath}/ryoku/inir/media/boorus`
     property string booruDownloads: `${root.wallpapersPath}`
     property string booruDownloadsNsfw: `${root.wallpapersPath}/nsfw`
@@ -94,7 +95,7 @@ Singleton {
     property string notesPath: `${root.stateUserPath}/notes.txt`
     property string notificationsPath: `${root.stateUserPath}/notifications.json`
     property string calendarSyncCachePath: `${root.stateUserPath}/calendar-sync-cache.json`
-    property string screenshotTemp: "/tmp/ryoku-inir/media/screenshot"
+    property string screenshotTemp: root.runtimePath ? `${root.runtimePath}/ryoku-inir/media/screenshot` : ""
     // Ryoku-owned surfaces; the family routes through its services, not scripts.
     property string wallpaperSwitchScriptPath: ""
     property string userActions: FileUtils.trimFileProtocol(`${root.shellConfig}/actions`)
@@ -137,7 +138,9 @@ Singleton {
         Quickshell.execDetached(["rm", "-rf", `${root.booruPreviews}`])
         Quickshell.execDetached(["mkdir", "-p", `${root.booruPreviews}`])
         Quickshell.execDetached(["mkdir", "-p", `${root.latexOutput}`])
-        Quickshell.execDetached(["rm", "-rf", `${root.tempImages}`])
-        Quickshell.execDetached(["mkdir", "-p", `${root.tempImages}`])
+        if (root.tempImages.length > 0) {
+            Quickshell.execDetached(["rm", "-rf", root.tempImages])
+            Quickshell.execDetached(["mkdir", "-p", root.tempImages])
+        }
     }
 }

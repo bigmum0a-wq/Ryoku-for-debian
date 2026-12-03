@@ -2338,15 +2338,32 @@ Item {
             if (hs.hsBusy || hs.hsPw.length < 8)
                 return;
             hs.hsBusy = true;
-            hsApplyProc.command = ["sh", "-c",
-                'c="' + hs.hsCon + '"; '
+            // A single radio may keep its Wi-Fi uplink while hosting an AP,
+            // but many drivers require both virtual interfaces on one channel.
+            // Channel 0 (auto) can choose a different channel and drop the
+            // uplink, so inherit the active station's band/channel when known.
+            const script =
+                'c="$4"; iface="$3"; '
+                + 'freq="$(iw dev "$iface" link 2>/dev/null | awk \'$1 == "freq:" { printf "%d", $2; exit }\')"; '
+                + 'band=""; channel=0; '
+                + 'if [ -n "$freq" ]; then '
+                + 'if [ "$freq" -ge 2412 ] && [ "$freq" -le 2484 ]; then '
+                + 'band=bg; if [ "$freq" -eq 2484 ]; then channel=14; else channel=$(((freq - 2407) / 5)); fi; '
+                + 'elif [ "$freq" -ge 5000 ] && [ "$freq" -lt 5950 ]; then '
+                + 'band=a; channel=$(((freq - 5000) / 5)); '
+                + 'elif [ "$freq" -ge 5955 ] && [ "$freq" -le 7115 ]; then '
+                + 'band=6GHz; channel=$(((freq - 5950) / 5)); fi; fi; '
                 + 'if nmcli -t connection show "$c" >/dev/null 2>&1; then '
-                +   'nmcli connection modify "$c" 802-11-wireless.ssid "$1" 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2"; '
+                + 'nmcli connection modify "$c" 802-11-wireless.ssid "$1" 802-11-wireless.mode ap 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared; '
                 + 'else '
-                +   'nmcli connection add type wifi ifname "$3" con-name "$c" autoconnect no 802-11-wireless.ssid "$1" 802-11-wireless.mode ap 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared; '
-                + 'fi; '
-                + 'nmcli connection up "$c"',
-                "sh", hs.hsName, hs.hsPw, hs.hsIface];
+                + 'nmcli connection add type wifi ifname "$iface" con-name "$c" autoconnect no 802-11-wireless.ssid "$1" 802-11-wireless.mode ap 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared; '
+                + 'fi || exit $?; '
+                + 'if [ -n "$band" ] && [ "$channel" -gt 0 ]; then '
+                + 'nmcli connection modify "$c" 802-11-wireless.band "$band" 802-11-wireless.channel "$channel"; '
+                + 'else nmcli connection modify "$c" 802-11-wireless.band "" 802-11-wireless.channel 0; fi; '
+                + 'nmcli connection up "$c"';
+            hsApplyProc.command = ["sh", "-c", script,
+                "sh", hs.hsName, hs.hsPw, hs.hsIface, hs.hsCon];
             hsApplyProc.running = true;
         }
 
@@ -2437,7 +2454,7 @@ Item {
             spacing: Tokens.s2
 
             Text {
-                text: I18n.tr("Share this machine's connection as a Wi-Fi hotspot. NetworkManager owns the profile (named %1); changes to the network name or password apply at once when the hotspot is live.").arg(hs.hsCon)
+                text: I18n.tr("Share this machine's connection as a Wi-Fi hotspot. NetworkManager owns the profile (named %1). If the adapter supports a concurrent hotspot, Ryoku pins it to the connected network's channel so the Wi-Fi uplink can stay active.").arg(hs.hsCon)
                 color: Tokens.inkMuted
                 font.family: Tokens.ui
                 font.pixelSize: Tokens.fSmall

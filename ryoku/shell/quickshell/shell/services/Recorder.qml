@@ -308,8 +308,9 @@ Singleton {
     Process {
         id: poll
         property bool launched: false
-        command: ["gsr-cli", "-ipc",
-            (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-gsr.sock",
+        command: ["ryoku-gsr-cli", "-ipc",
+            Quickshell.env("XDG_RUNTIME_DIR")
+                ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-gsr.sock" : "",
             "status"]
         onStarted: poll.launched = true
         onRunningChanged: {

@@ -244,13 +244,17 @@ func TestDebianTranslationsFileParsesCleanly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadPackageTranslations() failed: %v", err)
 	}
-	if len(translations) != 311 {
-		t.Fatalf("len(translations) = %d, want 311", len(translations))
+	if len(translations) != 308 {
+		t.Fatalf("len(translations) = %d, want 308", len(translations))
 	}
 	// Check key package
 	fd, ok := translations["fd"]
 	if !ok || len(fd.Names) != 1 || fd.Names[0] != "fd-find" {
 		t.Fatalf("translations[\"fd\"] = %+v, want fd-find", fd)
+	}
+	libvirt, ok := translations["libvirt"]
+	if !ok || strings.Join(libvirt.Names, " ") != "libvirt-daemon-system libvirt-clients" {
+		t.Fatalf("translations[\"libvirt\"] = %+v, want Debian daemon and client packages", libvirt)
 	}
 }
 

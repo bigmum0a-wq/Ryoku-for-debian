@@ -257,7 +257,7 @@ func TestCurrentPiecesReturnsCopy(t *testing.T) {
 }
 
 func TestPieceRunStateFieldsOmitUntilSet(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	setPrivateRuntime(t)
 	p := &publisher{active: true, phase: "running", steps: []runStep{{Key: "deploy", State: stepRunning}}}
 	p.write()
 	b, err := os.ReadFile(runStatePath())

@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Quickshell
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
+import stage.modules.ii.background.shortcuts
 
 // Chooses a set of installed applications by id: the ones the launcher hides
 // (invert: a switch reads "shown"), or the ones it pins (switch reads "pinned").
@@ -22,6 +23,9 @@ Item {
     signal dismissed()
 
     property string query: ""
+    property bool contextOpen: false
+    property var contextEntry: null
+    property point contextPosition: Qt.point(0, 0)
     onVisibleChanged: {
         if (visible) {
             root.query = "";
@@ -60,6 +64,21 @@ Item {
         return root.catalog.filter(function (e) {
             return (e.name + " " + e.id).toLowerCase().indexOf(q) >= 0;
         });
+    }
+
+    function openAppContext(entry, row, x, y) {
+        if (!entry || !entry.id)
+            return;
+        root.contextEntry = {
+            id: String(entry.id),
+            type: "app",
+            name: String(entry.name || entry.id),
+            icon: String(entry.icon || "application-x-executable"),
+            path: ""
+        };
+        const point = row.mapToItem(root, x, y);
+        root.contextPosition = Qt.point(point.x, point.y);
+        root.contextOpen = true;
     }
 
     function setHidden(appId, hide) {
@@ -181,7 +200,25 @@ Item {
                     onToggled: (v) => root.setHidden(appRow.modelData.id, root.invert ? !v : v)
                 }
                 HoverHandler { id: rowHover }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: event => root.openAppContext(appRow.modelData, appRow,
+                        event.position.x, event.position.y)
+                }
             }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        z: 120
+        active: root.contextOpen
+        sourceComponent: DesktopShortcutContextDialog {
+            entry: root.contextEntry ?? ({})
+            screenName: Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
+            anchorPoint: root.contextPosition
+            uninstallOnly: true
+            onCloseRequested: root.contextOpen = false
         }
     }
 }

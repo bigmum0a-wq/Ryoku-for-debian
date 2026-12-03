@@ -47,7 +47,7 @@ func (f *fakePowerProfilesObject) Call(_ string, _ dbus.Flags, args ...any) *dbu
 }
 
 func TestPowerProfilesCLIFallsBackWithoutSocket(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	gameMarker := filepath.Join(t.TempDir(), "game-mode.profile")
 	if err := os.WriteFile(gameMarker, []byte("balanced\n"), 0o600); err != nil {
 		t.Fatal(err)

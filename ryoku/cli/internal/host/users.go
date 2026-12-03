@@ -35,10 +35,10 @@ type userPermissionSpec struct {
 
 var userPermissionSpecs = []userPermissionSpec{
 	{ID: "admin", Label: "Administrator", Groups: []string{"wheel", "sudo"}},
-	{ID: "devices", Label: "Devices", Groups: []string{"input", "video"}},
+	{ID: "devices", Label: "Camera and graphics devices", Groups: []string{"video"}},
 	{ID: "audio", Label: "Audio", Groups: []string{"audio"}},
 	{ID: "virtualization", Label: "Virtualization", Groups: []string{"kvm", "libvirt"}},
-	{ID: "containers", Label: "Containers", Groups: []string{"docker"}},
+	{ID: "containers", Label: "Containers (Docker may grant root access)", Groups: []string{"docker"}},
 }
 
 func adminGroupEntry(groups map[string]*localGroup) (string, *localGroup) {
@@ -247,10 +247,6 @@ func (a *App) usersAdd(args []string) int {
 		requested["admin"] = true
 	} else if requested["admin"] {
 		return a.usersFail(i18n.T("A Standard account cannot request the Administrator permission."))
-	}
-	devices, _ := userPermission("devices")
-	if len(existingPermissionGroups(devices, groups)) > 0 {
-		requested["devices"] = true
 	}
 	groupNames, err := groupsForPermissions(requested, groups)
 	if err != nil {

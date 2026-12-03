@@ -8,7 +8,10 @@
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/caching.sh"
 
 CONFIG_SETTINGS_JSON="${QS_SETTINGS:-${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/shell.json}"
-RYOKU_SHELL_SOCK="${XDG_RUNTIME_DIR:-/tmp}/ryoku-shell.sock"
+RYOKU_SHELL_SOCK=""
+if [[ -n "${XDG_RUNTIME_DIR:-}" && "$XDG_RUNTIME_DIR" == /* ]]; then
+    RYOKU_SHELL_SOCK="$XDG_RUNTIME_DIR/ryoku-shell.sock"
+fi
 
 _py_root() {
     # The python subtree of shell.json, or {} when unset.
@@ -34,6 +37,7 @@ get_setting() {
 
 _py_patch() {
     local payload="$1"
+    [[ -n "$RYOKU_SHELL_SOCK" ]] || return 1
     printf 'call settings.patch %s\n' "$payload" | timeout 3 socat - UNIX-CONNECT:"$RYOKU_SHELL_SOCK" >/dev/null 2>&1
 }
 

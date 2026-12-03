@@ -294,6 +294,11 @@ func TestPluginEnabledCoversBundled(t *testing.T) {
 	o.Plugins.BordersPlusPlus.Enabled = true
 	o.Plugins.Hyprgrass.Enabled = true
 	for _, d := range bundledPlugins {
+		if d.ID == "hyprbars" {
+			// Hyprbars has a separate lifecycle and state owner: the generic
+			// plugin sync must not load or configure its buttons from this store.
+			continue
+		}
 		if !pluginEnabled(o, d.ID) {
 			t.Fatalf("%s enabled in the store but not seen by pluginEnabled", d.ID)
 		}
@@ -405,7 +410,7 @@ func TestPluginGuardIgnoresAPausedPlugin(t *testing.T) {
 	}
 	script := "hl = { get_loaded_plugins = function() return {\n" +
 		"  { name = 'hyprglass', description = 'Paused (hyprland_version): built for acc1aa0' },\n" +
-		"  { name = 'hyprbars', description = 'Title bars' },\n" +
+		"  { name = 'hyprbars', description = 'Window buttons' },\n" +
 		"  { name = 'nodesc' },\n" +
 		"} end }\n" + luaPluginLoaded +
 		"print(tostring(ryoku_plugin_loaded('hyprglass')), tostring(ryoku_plugin_loaded('hyprbars')), " +

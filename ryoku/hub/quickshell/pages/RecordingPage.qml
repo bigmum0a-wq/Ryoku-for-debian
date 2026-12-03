@@ -81,7 +81,7 @@ Item {
     property bool keyActive: false
     property string keyBackendStatus: "disabled"
     property string keyBackendError: ""
-    readonly property string shellSockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+    readonly property string shellSockPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
     property real keyPreviewRevision: 0
     property int callSerial: 0
     property int pendingKeySaveId: 0

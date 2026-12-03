@@ -70,8 +70,8 @@ func TestFileManagerNumberCommitsDisplayedChoice(t *testing.T) {
 
 	next, _ := m.onKey("2")
 	got := next.(model)
-	if got.picks["file-manager"] != "dolphin" {
-		t.Fatalf("number 2 committed %q, want dolphin", got.picks["file-manager"])
+	if got.picks["file-manager"] != "thunar" {
+		t.Fatalf("number 2 committed %q, want thunar", got.picks["file-manager"])
 	}
 	if got.cur().key != "rashin" {
 		t.Fatalf("file-manager commit advanced to %q, want rashin", got.cur().key)

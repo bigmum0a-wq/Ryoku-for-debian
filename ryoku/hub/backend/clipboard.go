@@ -15,6 +15,7 @@ import (
 //
 //	ryoku-hub clipboard stats   print {items,starred,bytes,textBytes,...} as JSON
 //	ryoku-hub clipboard prune   drop every unstarred entry, then print the same
+//	ryoku-hub clipboard clear-all erase all stored entries, including stars
 type clipboardStats struct {
 	Items      int   `json:"items"`
 	Starred    int   `json:"starred"`
@@ -29,7 +30,7 @@ type clipboardStats struct {
 
 func runClipboard(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("clipboard needs stats|prune")
+		return fmt.Errorf("clipboard needs stats|prune|clear-all")
 	}
 	switch args[0] {
 	case "stats":
@@ -38,6 +39,11 @@ func runClipboard(args []string) error {
 		// clear is the prune: the daemon drops every unstarred entry and its
 		// backing files, and keeps the starred ones.
 		if err := daemonCall("clipboard.clear", nil, nil); err != nil {
+			return err
+		}
+		return printClipboardStats()
+	case "clear-all":
+		if err := daemonCall("clipboard.clear-all", nil, nil); err != nil {
 			return err
 		}
 		return printClipboardStats()

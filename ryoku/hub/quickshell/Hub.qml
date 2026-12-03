@@ -592,7 +592,7 @@ Rectangle {
         "deckFrostEnabled": true, "deckFrost": 0.45,
         "clipboard.widthPercent": 65, "clipboard.heightPercent": 42, "clipboard.bottomPercent": 0,
         "clipboard.panelRadius": 18, "clipboard.paneRadius": 12, "clipboard.cardRadius": 9,
-        "clipboard.pruneWeekly": false,
+        "clipboard.pruneWeekly": true,
         "gamebar.enabled": true, "gamebar.dim": 0.62, "gamebar.fade": 200,
         "gamebar.scale": 1, "gamebar.radius": 14,
         "gamebar.snap": true, "gamebar.snapReach": 9, "gamebar.snapGrid": 24,

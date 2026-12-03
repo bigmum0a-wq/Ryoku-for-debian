@@ -1,6 +1,6 @@
 -- The Hyprland provider's login bootstrap; a second compositor ships its own.
 hl.on("hyprland.start", function()
-    -- Isolate session: stop conflicting KDE/third-party desktop daemons and back up shared configs
+    -- Isolate the session and back up shared configs.
     hl.exec_cmd("command -v ryoku-session-guard >/dev/null 2>&1 && ryoku-session-guard enter-ryoku >/dev/null 2>&1 || true")
     -- Start the GNOME keyring's secrets + pkcs11 agents before anything that
     -- might ask for a stored secret, and propagate env to systemd/D-Bus.
@@ -12,8 +12,8 @@ hl.on("hyprland.start", function()
     -- strips WAYLAND_DISPLAY, falls back to DISPLAY, and crashes with
     -- "Authorization required, but no authorization protocol specified".
     hl.exec_cmd("command -v xhost >/dev/null 2>&1 && xhost +si:localuser:root >/dev/null 2>&1 || true")
-    hl.exec_cmd("systemctl --user import-environment RYOKU_SESSION_KEY RYOKU_ACTIVE HYPRLAND_INSTANCE_SIGNATURE DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION QML_DISABLE_DISTANCEFIELD GSK_RENDERER GDK_BACKEND GTK_THEME GTK_DECORATION_LAYOUT QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR ELECTRON_OZONE_PLATFORM_HINT RYOKU_POLKIT_AGENT XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || true")
-    hl.exec_cmd("dbus-update-activation-environment --systemd RYOKU_SESSION_KEY RYOKU_ACTIVE HYPRLAND_INSTANCE_SIGNATURE DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION QML_DISABLE_DISTANCEFIELD GSK_RENDERER GDK_BACKEND GTK_THEME GTK_DECORATION_LAYOUT QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR ELECTRON_OZONE_PLATFORM_HINT RYOKU_POLKIT_AGENT XCURSOR_THEME XCURSOR_SIZE >/dev/null 2>&1 || true")
+    hl.exec_cmd("systemctl --user import-environment RYOKU_SESSION_KEY RYOKU_ACTIVE HYPRLAND_INSTANCE_SIGNATURE DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION QML_DISABLE_DISTANCEFIELD GSK_RENDERER GDK_BACKEND GTK_THEME GTK_CSD QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR ELECTRON_OZONE_PLATFORM_HINT RYOKU_POLKIT_AGENT XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || true")
+    hl.exec_cmd("dbus-update-activation-environment --systemd RYOKU_SESSION_KEY RYOKU_ACTIVE HYPRLAND_INSTANCE_SIGNATURE DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION QML_DISABLE_DISTANCEFIELD GSK_RENDERER GDK_BACKEND GTK_THEME GTK_CSD QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR ELECTRON_OZONE_PLATFORM_HINT RYOKU_POLKIT_AGENT XCURSOR_THEME XCURSOR_SIZE >/dev/null 2>&1 || true")
     hl.exec_cmd("ryoku-wm-hyprland act cursor.set Bibata-Modern-Ice 24")
     -- GTK theme is scoped to the Ryoku session via GTK_THEME in env.lua (never mutating global dconf).
     -- Folder icons follow the wallpaper accent: ryoku-cmd-folders builds a small
@@ -23,13 +23,12 @@ hl.on("hyprland.start", function()
     -- The shared entrypoint keeps this config init-neutral while preserving
     -- the ordered environment handoff and stale-session restart on every
     -- supported service supervisor.
-    hl.exec_cmd("systemctl --user stop xdg-desktop-portal-kde.service 2>/dev/null || true")
     hl.exec_cmd("ryoku-host session start xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service")
     -- Polkit authentication is answered by the shell's own agent (the island
     -- that matches the rest of the desktop), so the stock Qt agent must not
     -- take the session's single agent slot. Stopping it is idempotent and
     -- harmless when it was never started.
-    hl.exec_cmd("systemctl --user stop hyprpolkitagent plasma-polkit-agent.service 2>/dev/null || true")
+    hl.exec_cmd("systemctl --user stop hyprpolkitagent.service 2>/dev/null || true")
     hl.exec_cmd("command -v ryoku-monitor >/dev/null 2>&1 && ryoku-monitor autoscale")
     -- per-output tiling kept while the display link is off; does nothing when linked
     hl.exec_cmd("command -v ryoku-output-tiling >/dev/null 2>&1 && ryoku-output-tiling restore")
@@ -76,8 +75,8 @@ hl.on("hyprland.start", function()
     -- materially (beta 18 = 18).
     hl.exec_cmd("command -v ryoku-session-intro >/dev/null 2>&1 && ryoku-session-intro welcome")
     hl.exec_cmd("command -v ryoku-session-intro >/dev/null 2>&1 && ryoku-session-intro keys-hint")
-    -- GTK CSD buttons are suppressed session-wide via GTK_DECORATION_LAYOUT=: (env.lua).
-    -- Qt CSD buttons are suppressed via QT_WAYLAND_DISABLE_WINDOWDECORATION=1.
+    -- GTK CSD buttons are suppressed by the session guard's GtkSettings/CSS rules.
+    -- Qt Wayland decorations are disabled with QT_WAYLAND_DISABLE_WINDOWDECORATION=1.
     -- Native compositor titlebars (hyprbars): attach Apple traffic-light controls into every window frame.
     hl.exec_cmd("command -v ryoku-hyprbars-init >/dev/null 2>&1 && ryoku-hyprbars-init >/dev/null 2>&1 &")
 end)

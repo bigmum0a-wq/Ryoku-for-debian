@@ -18,7 +18,7 @@ Singleton {
     // hours the user set; "off" is manual only.
     property string schedule: "off"
 
-    readonly property string sockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+    readonly property string sockPath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
 
     function toggle() {
         root.call("nightlight.toggle", {});

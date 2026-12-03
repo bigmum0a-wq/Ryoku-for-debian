@@ -43,7 +43,7 @@ ShellRoot {
         }
 
         // The launcher keybind (Super+,) guards against a second instance with
-        // `flock` on /tmp/ryoku-hub.lock, held for the life of this process. The
+        // `flock` on $XDG_RUNTIME_DIR/ryoku-hub.lock, held for the life of this process. The
         // in-app dismissals (Escape, close button) already route requestQuit();
         // closing the window through the compositor (Super+Q) only hides it while
         // qs keeps running, which would pin the lock and make Super+, silently

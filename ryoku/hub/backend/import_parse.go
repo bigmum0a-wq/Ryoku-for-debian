@@ -487,12 +487,46 @@ func scanKitty(source string) (scanApp, bool) {
 		return scanApp{}, false
 	}
 	b, _ := os.ReadFile(path)
-	items := confSettingItems(string(b), "#")
+	items := kittySettingItems(string(b))
 	return scanApp{
 		ID: "kitty", Name: "kitty", Present: true, Path: filepath.Dir(path),
 		Tier: "layer", Summary: fmt.Sprintf("%d settings", len(items)),
 		Items: items, Conflicts: []scanConflict{},
 	}, true
+}
+
+// Kitty loads user.conf from kitty.conf. Copying include directives into
+// user.conf can therefore recursively include that same file (or repeat
+// theme/font files that kitty.conf already loaded).
+func kittyIncludeDirective(line string) bool {
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) == 0 {
+		return false
+	}
+	return strings.EqualFold(fields[0], "include") || strings.EqualFold(fields[0], "globinclude")
+}
+
+func kittySettingItems(src string) []scanItem {
+	items := confSettingItems(src, "#")
+	out := items[:0]
+	for _, item := range items {
+		if !kittyIncludeDirective(item.Raw) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func kittyImportedConfig(src string) string {
+	lines := strings.Split(src, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if kittyIncludeDirective(line) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
 }
 
 func scanFish(source string) (scanApp, bool) {

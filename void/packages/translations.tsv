@@ -33,7 +33,6 @@ ddcutil	ddcutil	desktop
 desktop-file-utils	desktop-file-utils	desktop	
 dkms	dkms	desktop	
 docker	docker	desktop	
-dolphin	dolphin	optional	
 dualsensectl	dualsensectl	optional	repo=ryoku
 dosfstools	dosfstools	system	
 easyeffects	easyeffects	desktop	
@@ -96,7 +95,6 @@ inter-font	font-inter	desktop
 iw	iw	desktop	
 iwd	iwd	desktop	
 jq	jq	desktop	
-kdialog	kdialog	optional	
 kdeconnect	kdeconnect	optional	
 khal	khal	desktop	
 kitty	kitty	desktop	
@@ -174,7 +172,6 @@ pipewire	pipewire	desktop
 pipewire-alsa	alsa-pipewire	desktop	
 pipewire-audio	-	desktop	Included in Void pipewire.
 pipewire-pulse	-	desktop	Included in Void pipewire.
-plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
 polkit	polkit	desktop	
@@ -244,7 +241,6 @@ steam	steam	desktop	repo=nonfree
 steamcmd	-	optional	No Void repository package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
-syntax-highlighting	syntax-highlighting	desktop	
 tesseract	tesseract-ocr	desktop	
 tesseract-data-eng	tesseract-ocr-eng	desktop	
 thunar	Thunar	optional	

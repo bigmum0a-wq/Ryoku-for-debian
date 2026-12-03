@@ -174,7 +174,7 @@ Item {
 
     FileView {
         id: setupFile
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-rashin/setup.json"
+        path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-rashin/setup.json" : ""
         watchChanges: true
         printErrors: false
         onLoaded: pg.applySetup(setupFile.text())

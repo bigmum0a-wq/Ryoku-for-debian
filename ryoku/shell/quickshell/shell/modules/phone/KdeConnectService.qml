@@ -300,6 +300,8 @@ Singleton {
         checkScrcpyProc.running = true
         checkAdbProc.running = true
         checkPythonDbusProc.running = true
+        checkPythonGiProc.running = true
+        checkPythonPillowProc.running = true
     }
 
     // Package status and the user setting must both be live before any helper
@@ -320,6 +322,8 @@ Singleton {
             checkScrcpyProc.running = true
             checkAdbProc.running = true
             checkPythonDbusProc.running = true
+            checkPythonGiProc.running = true
+            checkPythonPillowProc.running = true
             checkScrcpyRunningProc.running = true
         } else {
             monitorProc.running = false
@@ -328,6 +332,8 @@ Singleton {
             detectDistroProc.running = false
             checkAdbProc.running = false
             checkPythonDbusProc.running = false
+            checkPythonGiProc.running = false
+            checkPythonPillowProc.running = false
             checkScrcpyRunningProc.running = false
             checkScrcpyProc.running = false
             adbProbeProc.running = false
@@ -405,6 +411,8 @@ Singleton {
     // ─── Granular dependency flags (for the install guide UI) ───
     property bool adbPresent: false
     property bool pythonDbusPresent: false
+    property bool pythonGiPresent: false
+    property bool pythonPillowPresent: false
     property string detectedDistro: "unknown"
 
     /** Array of missing dependency descriptors for the scrcpy card install
@@ -432,19 +440,43 @@ Singleton {
                 installCommands: ({
                     arch: "sudo pacman -S android-tools",
                     fedora: "sudo dnf install android-tools",
-                    debian: "sudo apt install android-tools-adb",
+                    debian: "sudo apt install adb",
                 })
             })
         if (!root.pythonDbusPresent)
             deps.push({
                 key: "python-dbus",
                 name: I18n.tr("python-dbus"),
-                description: I18n.tr("Python D-Bus bindings — required for the KDE Connect monitor to read notifications, battery, and connectivity."),
+                description: I18n.tr("Python D-Bus bindings — required by the one-shot KDE Connect notification fetcher."),
                 present: false,
                 installCommands: ({
                     arch: "sudo pacman -S python-dbus",
                     fedora: "sudo dnf install python3-dbus",
                     debian: "sudo apt install python3-dbus",
+                })
+            })
+        if (!root.pythonGiPresent)
+            deps.push({
+                key: "python-gobject",
+                name: I18n.tr("python-gobject (PyGObject)"),
+                description: I18n.tr("Gio and GLib bindings — required by the live KDE Connect device monitor."),
+                present: false,
+                installCommands: ({
+                    arch: "sudo pacman -S python-gobject",
+                    fedora: "sudo dnf install python3-gobject",
+                    debian: "sudo apt install python3-gi",
+                })
+            })
+        if (!root.pythonPillowPresent)
+            deps.push({
+                key: "python-pillow",
+                name: I18n.tr("python-pillow (Pillow)"),
+                description: I18n.tr("Image support used to extract and prepare Android app icons."),
+                present: false,
+                installCommands: ({
+                    arch: "sudo pacman -S python-pillow",
+                    fedora: "sudo dnf install python3-pillow",
+                    debian: "sudo apt install python3-pil",
                 })
             })
         return deps
@@ -477,7 +509,7 @@ Singleton {
         }
     }
 
-    // ─── Python dbus presence check ───────────────────────────
+    // ─── Python module presence checks ───────────────────────
     Process {
         id: checkPythonDbusProc
         running: false
@@ -490,6 +522,34 @@ Singleton {
         onExited: (code, status) => {
             if (code !== 0)
                 root.pythonDbusPresent = false
+        }
+    }
+    Process {
+        id: checkPythonGiProc
+        running: false
+        command: ["bash", "-c", "python3 -c 'from gi.repository import Gio, GLib' 2>/dev/null && echo 'ok'"]
+        stdout: SplitParser {
+            onRead: line => {
+                root.pythonGiPresent = (String(line).trim() === "ok")
+            }
+        }
+        onExited: (code, status) => {
+            if (code !== 0)
+                root.pythonGiPresent = false
+        }
+    }
+    Process {
+        id: checkPythonPillowProc
+        running: false
+        command: ["bash", "-c", "python3 -c 'from PIL import Image' 2>/dev/null && echo 'ok'"]
+        stdout: SplitParser {
+            onRead: line => {
+                root.pythonPillowPresent = (String(line).trim() === "ok")
+            }
+        }
+        onExited: (code, status) => {
+            if (code !== 0)
+                root.pythonPillowPresent = false
         }
     }
 

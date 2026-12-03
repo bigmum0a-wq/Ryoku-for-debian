@@ -14,7 +14,7 @@ func gameModeSandbox(t *testing.T, settings string) (stateFile string) {
 	cfg, state := t.TempDir(), t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", testPrivateRuntimeDir(t))
 	t.Setenv("RYOKU_STATE_PATH", "")
 	t.Setenv("RYOKU_GAMEMODE_STATE_FILE", "")
 	if err := os.MkdirAll(filepath.Join(cfg, "ryoku"), 0o755); err != nil {

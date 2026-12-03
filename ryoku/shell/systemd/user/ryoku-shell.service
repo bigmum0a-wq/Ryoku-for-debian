@@ -15,6 +15,10 @@ StartLimitBurst=5
 # set here, not only via the session env: an import that does not land would
 # silently drop the polkit agent back to the stock one.
 Environment=RYOKU_POLKIT_AGENT=1
+Environment=GTK_CSD=0
+# Include the standard administrative binary directories. Minimal systemd user
+# environments often omit sbin, while shell controls such as rfkill live there.
+Environment="PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # QtMultimedia video (the music widget's Canvas / video-gif backdrop) must
 # software-decode: on hybrid-GPU boxes hardware-decoded frames land on the
 # offload GPU and never composite on the surface's GPU, so the video paints
@@ -30,6 +34,9 @@ Environment=QML_DISABLE_DISTANCEFIELD=1
 # A staged checkout deploy keeps the old lock client beside the old live daemon.
 # A staged qylock generation is promoted only after every prior daemon has
 # stopped; retained staged clients keep their generation files until unlock.
+# On Debian ports that ship this guard, stop Mako for this Ryoku session before
+# the shell registers its native notification server. Other sessions keep it.
+ExecStartPre=/bin/sh -c 'if command -v ryoku-session-guard >/dev/null 2>&1; then exec ryoku-session-guard enter-ryoku; fi'
 ExecStartPre=-/usr/bin/ryoku-shell quit
 ExecStartPre=/usr/bin/ryoku-qylock-activate
 ExecStart=/usr/bin/ryoku-shell daemon
@@ -48,6 +55,8 @@ KillMode=control-group
 OOMPolicy=continue
 ManagedOOMPreference=avoid
 Slice=ryoku-session.slice
+# Keep files created by the shell and its child processes private by default.
+UMask=0077
 
 [Install]
 WantedBy=ryoku-session.target

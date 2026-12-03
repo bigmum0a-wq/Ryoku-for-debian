@@ -98,7 +98,7 @@ ShellRoot {
     // has a current install state and can turn the feature on.
     Phone.PhoneBridge { }
 
-    readonly property string reloadStatePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-reload-cover.json"
+    readonly property string reloadStatePath: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-reload-cover.json" : ""
     readonly property string reloadCoverBin: Quickshell.env("RYOKU_SHELL_DIR")
         ? Quickshell.env("RYOKU_SHELL_DIR") + "/scripts/ryoku-reload-cover"
         : "ryoku-reload-cover"
@@ -218,6 +218,7 @@ ShellRoot {
                 active: true
                 widgetsEnabled: Tokens.widgetsEnabledFor(perScreen.modelData.name)
                     && !root.gokkoRunning
+                    && StageIsland.Config.options.background.desktopIcons.showDesktopWidgets !== false
                 gokkoActive: root.gokkoRunning
                 wallpaperUrl: wallpaper.wallpaperUrl
                 wallpaperPath: wallpaper.wallpaperPath
@@ -648,9 +649,12 @@ ShellRoot {
         case "settings":
             Spawn.run(["ryoku-shell", "hub", "open"]);
             break;
-        case "cheatsheet":
-            Quickshell.execDetached(["sh", "-c", "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o /tmp/ryoku-keys.lock qs -c keys"]);
+        case "cheatsheet": {
+            const runtimeDir = Quickshell.env("XDG_RUNTIME_DIR") || "";
+            if (runtimeDir.length > 0)
+                Quickshell.execDetached(["sh", "-c", "pkill -x -f 'qs -c keys' 2>/dev/null || flock -n -o \"$1\" qs -c keys", "ryoku-keys", runtimeDir + "/ryoku-keys.lock"]);
             break;
+        }
         case "screenshot":
             Quickshell.execDetached(["ryoku-cmd-ryoshot"]);
             break;

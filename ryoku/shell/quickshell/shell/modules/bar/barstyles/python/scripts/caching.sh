@@ -19,11 +19,21 @@ export SHELL_INSTANCE="shell"
 
 export QS_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ryoku/python"
 export QS_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku/python"
-export QS_RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}/ryoku-python"
+if [[ -z "${XDG_RUNTIME_DIR:-}" || "$XDG_RUNTIME_DIR" != /* || ! -d "$XDG_RUNTIME_DIR" || -L "$XDG_RUNTIME_DIR" || ! -O "$XDG_RUNTIME_DIR" ]]; then
+    printf '%s\n' "A private XDG_RUNTIME_DIR is required for Ryoku session files." >&2
+    return 1 2>/dev/null || exit 1
+fi
+runtime_mode="$(stat -c '%a' -- "$XDG_RUNTIME_DIR")" || return 1 2>/dev/null || exit 1
+if [[ ! "$runtime_mode" =~ ^[0-7]{3,4}$ ]] || (( (8#$runtime_mode & 077) != 0 )); then
+    printf '%s\n' "XDG_RUNTIME_DIR must not be accessible by other users." >&2
+    return 1 2>/dev/null || exit 1
+fi
+export QS_RUN_DIR="$XDG_RUNTIME_DIR/ryoku-python"
 export QS_LOG_DIR="$QS_RUN_DIR/logs"
 export QS_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/shell.json"
 
-[[ -d "$QS_LOG_DIR" && -d "$QS_CACHE_DIR" && -d "$QS_STATE_DIR" ]] || mkdir -p "$QS_CACHE_DIR" "$QS_STATE_DIR" "$QS_RUN_DIR" "$QS_LOG_DIR"
+(umask 077; mkdir -p "$QS_CACHE_DIR" "$QS_STATE_DIR" "$QS_RUN_DIR" "$QS_LOG_DIR")
+chmod 0700 "$QS_RUN_DIR" "$QS_LOG_DIR"
 
 qs_ensure_cache() {
     local WIDGET_NAME="$1"

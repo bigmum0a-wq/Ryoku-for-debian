@@ -26,6 +26,11 @@ install_payload() {
     "$cfg/xdg-desktop-portal/hyprland-portals.conf"
   install -Dm644 "$_repo/ryoku/apps/hyprland-preview-share-picker/config.yaml" \
     "$cfg/hyprland-preview-share-picker/config.yaml"
+  # The distro hyprsunset package enables its user unit for every graphical
+  # Wayland session. Keep the service inside Ryoku's Hyprland session boundary.
+  install -Dm644 \
+    "$_repo/release/packages/ryoku-desktop-hyprland/systemd/hyprsunset.service.d/50-ryoku-session.conf" \
+    "$pkgdir/usr/lib/systemd/user/hyprsunset.service.d/50-ryoku-session.conf"
   chmod -R u=rwX,go=rX "$pkgdir/usr/share/ryoku"
 
   for script in "$_repo"/ryoku/hyprland/scripts/ryoku-*; do

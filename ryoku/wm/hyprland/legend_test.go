@@ -124,16 +124,27 @@ func containsKP(s string) bool {
 
 // Every catalogue bind must be either matched in the real binds.lua or given a
 // specific reason in hyprUnhonored. A generic reason means a bind fell out of the
-// Lua with no reason recorded, which fails here. No Lua bind is left over as a
-// spurious Hyprland-exclusive row.
+// Lua with no reason recorded, which fails here. The small explicit allowlist
+// keeps intentional compositor-only features visible without accepting unknown
+// leftover Lua binds.
 func TestCatalogueParity(t *testing.T) {
 	rows := buildBindRows(repoModules(), defaultOverrides())
 	byID := make(map[string]wm.BindRow, len(rows))
-	exclusive, custom := 0, 0
+	exclusive := map[string]string{
+		"Super+Shift+H": "Fan out / collapse stashed windows (macOS Stage Manager style)",
+	}
+	custom := 0
 	for _, r := range rows {
 		switch r.Category {
 		case "Hyprland":
-			exclusive++
+			chord := strings.Join(r.Keys, "+")
+			wantLabel, ok := exclusive[chord]
+			if !ok {
+				t.Errorf("unexpected Hyprland-only bind %q (%s)", chord, r.Label)
+			} else if r.Label != wantLabel {
+				t.Errorf("Hyprland-only bind %q label = %q, want %q", chord, r.Label, wantLabel)
+			}
+			delete(exclusive, chord)
 		case "Custom":
 			custom++
 		default:
@@ -165,8 +176,8 @@ func TestCatalogueParity(t *testing.T) {
 	if unhonored != len(hyprUnhonored) {
 		t.Errorf("unhonored rows = %d, want %d (%v)", unhonored, len(hyprUnhonored), hyprUnhonored)
 	}
-	if exclusive != 0 {
-		t.Errorf("Hyprland-exclusive rows = %d, want 0 (every shipped bind is catalogued)", exclusive)
+	if len(exclusive) != 0 {
+		t.Errorf("expected Hyprland-only binds were not found: %v", exclusive)
 	}
 	if custom != 0 {
 		t.Errorf("custom rows on an empty store = %d, want 0", custom)

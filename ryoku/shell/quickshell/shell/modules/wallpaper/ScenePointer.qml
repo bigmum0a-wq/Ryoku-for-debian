@@ -53,7 +53,7 @@ Item {
         id: link
         active: hover.enabled && root.linkUp
         sourceComponent: Socket {
-            path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryogami.sock"
+            path: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryogami.sock" : ""
             parser: SplitParser {
                 onRead: line => {}
             }

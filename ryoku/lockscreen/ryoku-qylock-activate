@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:-/tmp}}"
+runtime_dir="${RYOKU_QYLOCK_RUNTIME_DIR:-${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}}"
 command -v flock >/dev/null 2>&1 || {
   printf 'ryoku-qylock-activate: flock is required\n' >&2
   exit 1
@@ -193,9 +193,9 @@ elif lock_clients_active; then
   printf 'ryoku-qylock-activate: loaded lock generation needs a guarded service restart\n' >&2
   exit 1
 else
-  exec 6>"${XDG_RUNTIME_DIR:-/tmp}/ryoku-qylock-launch.lock"
+  exec 6>"${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-qylock-launch.lock"
   flock 6
-  exec 5>"${XDG_RUNTIME_DIR:-/tmp}/ryoku-qylock-generation.lock"
+  exec 5>"${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/ryoku-qylock-generation.lock"
   flock 5
   inline_generation_guard=1
 fi

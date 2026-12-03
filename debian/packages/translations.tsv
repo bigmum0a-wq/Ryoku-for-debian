@@ -4,7 +4,7 @@ adwaita-icon-theme	adwaita-icon-theme	desktop
 alsa-lib	libasound2t64	desktop	
 alsa-utils	alsa-utils	desktop	
 amd-ucode	amd64-microcode	hardware:amd	
-android-tools	android-sdk-platform-tools	optional	
+android-tools	adb	optional	Debian package name for Android Debug Bridge.
 apple_cursor	apple_cursor	extra	Ryoku-owned Debian package.
 asusctl	asusctl	optional	Ryoku-owned Debian package.
 avahi	avahi-daemon avahi-utils	optional	
@@ -33,7 +33,6 @@ ddcutil	ddcutil	desktop
 desktop-file-utils	desktop-file-utils	desktop	
 dkms	dkms	desktop	
 docker	docker	desktop	
-dolphin	dolphin	optional	
 dosfstools	dosfstools	system	
 dualsensectl	dualsensectl	optional	Ryoku-owned Debian package.
 easyeffects	easyeffects	desktop	Python equalizer backend.
@@ -97,7 +96,6 @@ iw	iw	desktop
 iwd	iwd	desktop	
 jq	jq	desktop	
 kdeconnect	kdeconnect	optional	
-kdialog	kdialog	optional	
 khal	khal	desktop	
 kitty	kitty	desktop	
 lazygit	lazygit	desktop	Provided by a restricted COPR.
@@ -124,7 +122,7 @@ librsvg	librsvg	desktop
 libstdc++	libstdc++	hyprland	
 libusb	libusb	optional	
 libva	libva2	desktop	
-libvirt	libvirt	optional	
+libvirt	libvirt-daemon-system libvirt-clients	optional	Debian splits libvirt into daemon and client packages.
 libxcb	libxcb	desktop	
 libxkbcommon	libxkbcommon0	desktop	
 libyuv	libyuv	desktop	
@@ -135,7 +133,8 @@ linux	linux-image-amd64	system
 linux-firmware	firmware-linux-free	system	
 linux-headers	linux-headers-amd64	desktop	
 localsend-bin	localsend	extra	Ryoku-owned Debian package.
-looking-glass	looking-glass	optional	No Fedora package provides this Arch package.
+looking-glass	-	optional	Not packaged in the configured Debian repositories.
+looking-glass-module-dkms	-	optional	No maintained Debian package is configured for the passthrough kernel module.
 lsp-plugins-lv2	lsp-plugins-lv2	desktop	Python equalizer and compressor plugins.
 lua	lua5.4	optional	
 make	make	optional	
@@ -174,16 +173,15 @@ pipewire	pipewire	desktop
 pipewire-alsa	pipewire-alsa	desktop	
 pipewire-audio	pipewire-audio	desktop	
 pipewire-pulse	pipewire-pulse	desktop	
-plasma-integration	plasma-integration	optional	
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
 polkit	polkitd	desktop	
 power-profiles-daemon	power-profiles-daemon	desktop	
 prowl	prowl	desktop	Ryoku-owned Debian package.
 python	python3	desktop,dev	
-python-dbus	python-dbus	optional	
-python-gobject	python-gobject	optional	
-python-pillow	python-pillow	optional	
+python-dbus	python3-dbus	optional	Debian package name for Python D-Bus bindings.
+python-gobject	python3-gi	optional	Debian package name for PyGObject.
+python-pillow	python3-pil	optional	Debian package name for Pillow.
 python-pip	python3-pip	dev	
 python-pipx	python-pipx	dev	
 qemu-desktop	qemu-system-x86	desktop	
@@ -244,7 +242,6 @@ steam	steam	desktop	repo=nonfree
 steamcmd	steamcmd	optional	No Fedora package provides this Arch package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
-syntax-highlighting	syntax-highlighting	desktop	
 tesseract	tesseract-ocr	desktop	
 tesseract-data-eng	tesseract-ocr-eng	desktop	
 thunar	thunar	optional	

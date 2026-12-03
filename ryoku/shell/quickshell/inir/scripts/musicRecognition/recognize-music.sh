@@ -2,11 +2,17 @@
 
 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
+set -euo pipefail
+umask 077
+
 INTERVAL=2
 TOTAL_DURATION=30
 MIN_VALID_RESULT_LENGTH=300
 SOURCE_TYPE="monitor"  # monitor | input
-TMP_PATH="/tmp/quickshell/media/songrec"
+runtime_dir=${XDG_RUNTIME_DIR:-}
+[[ "$runtime_dir" == /* && -d "$runtime_dir" && ! -L "$runtime_dir" ]] || exit 1
+TMP_PATH=$(/usr/bin/mktemp -d "$runtime_dir/ryoku-songrec.XXXXXXXX")
+chmod 700 "$TMP_PATH"
 TMP_RAW="$TMP_PATH/recording.raw"
 TMP_MP3="$TMP_PATH/recording.mp3"
 
@@ -39,12 +45,11 @@ if [ -z "$MONITOR_SOURCE" ] || ! /usr/bin/pactl list short sources | /usr/bin/gr
 fi
 
 cleanup() {
-    /usr/bin/rm -f "$TMP_RAW" "$TMP_MP3"
+    /usr/bin/rm -rf -- "$TMP_PATH"
     /usr/bin/pkill -P $$ parec >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-/usr/bin/mkdir -p "$TMP_PATH"
 "$PAREC_BIN" --device="$MONITOR_SOURCE" --format=s16le --rate=44100 --channels=2 > "$TMP_RAW" &
 PAREC_PID=$!
 START_TIME=$(/usr/bin/date +%s)

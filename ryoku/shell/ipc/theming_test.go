@@ -99,6 +99,38 @@ func TestLiveFramePerClip(t *testing.T) {
 	}
 }
 
+func TestSeedLivePosterRestoresCurrentVideo(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	videoDir := t.TempDir()
+	video := filepath.Join(videoDir, "active.mp4")
+	if err := os.WriteFile(video, []byte("video"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wallState(), []byte(video+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bin := t.TempDir()
+	fakeFFmpeg := filepath.Join(bin, "ffmpeg")
+	if err := os.WriteFile(fakeFFmpeg, []byte("#!/bin/sh\nfor out do :; done\nprintf frame > \"$out\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	seedLivePoster()
+	target, err := os.Readlink(livePosterPath())
+	if err != nil {
+		t.Fatalf("live poster was not restored: %v", err)
+	}
+	if !strings.Contains(target, "ryoku-live-frames") {
+		t.Errorf("poster target = %q, want cached frame path", target)
+	}
+	if _, err := os.Stat(livePosterPath()); err != nil {
+		t.Errorf("restored poster does not resolve: %v", err)
+	}
+}
+
 // TestReadLivePreview: the marker survives while its Hub lives and is dropped
 // once it dies, so a palette reload keeps re-asserting an in-progress preview
 // but reverts an orphaned one to disk.

@@ -1249,11 +1249,11 @@ func updateStage2(pre string, withSystem bool) (err error) {
 }
 
 func acquirePowerCutoverLock() (*os.File, error) {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = os.TempDir()
+	path, err := host.PrivateRuntimePath("ryoku-power-cutover.lock")
+	if err != nil {
+		return nil, err
 	}
-	lock, err := os.OpenFile(filepath.Join(dir, "ryoku-power-cutover.lock"),
+	lock, err := os.OpenFile(path,
 		os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("open power cutover lock: %w", err)
@@ -2987,7 +2987,7 @@ func stopShell() error {
 		_ = exec.Command("pkill", "-x", p).Run()
 	}
 	// The Hub (Ryoku Settings) is a separate, session-resident quickshell
-	// instance under its own /tmp/ryoku-hub.lock, not one of the daemon's
+	// instance under its own XDG_RUNTIME_DIR/ryoku-hub.lock, not one of the daemon's
 	// components, so the quit above never touches it. Left running it keeps the
 	// old QML mapped, and a settings page this update just shipped only appears
 	// after a relogin. Reap it so the next open loads the new pages; the lock is

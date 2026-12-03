@@ -20,7 +20,7 @@ license=('GPL-3.0-or-later')
 depends=('quickshell' 'ffmpeg' 'wayland' 'jq' 'python' 'uv' 'socat' 'gum' 'qrencode' 'upower' 'brightnessctl' 'ddcutil' 'wtype' 'wl-clipboard' 'zenity' 'power-profiles-daemon' 'networkmanager' 'curl' 'libnotify' 'inotify-tools' 'easyeffects' 'lsp-plugins-lv2' 'calf')
 makedepends=('go' 'wayland' 'wayland-protocols' 'ffmpeg')
 optdepends=(
-  'kdeconnect: send ryoshot captures to paired devices'
+  'kdeconnect: send screenshots and use optional phone integration'
   'git: build the optional pinned Shima runtime'
   'qt6-imageformats: decode extra Shima image formats'
 )

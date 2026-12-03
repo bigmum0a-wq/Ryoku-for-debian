@@ -645,7 +645,7 @@ Singleton {
     // Anti-flashbang
     property int workspaceAnimationDelay: 500
     property int contentSwitchDelay: 30
-    property string screenshotDir: "/tmp/quickshell/brightness/antiflashbang"
+    property string screenshotDir: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/ryoku-brightness"
     function brightnessMultiplierForLightness(x: real): real {
         // I hand picked some values and fitted an exponential curve for this
         // 6.600135 + 216.360356 * e^(-0.0811129189x)
@@ -659,6 +659,7 @@ Singleton {
             required property var modelData
             property string screenName: modelData.name
             property string screenshotPath: `${root.screenshotDir}/screenshot-${screenName}.png`
+            property bool screenshotRefreshPending: false
             Connections {
                 enabled: (Config.options?.light?.antiFlashbang?.enable ?? false) && Appearance.m3colors.darkmode && CompositorService.windowWorkspaceMap
                 target: null
@@ -691,25 +692,44 @@ Singleton {
                 id: screenshotTimer
                 interval: 700 // This is what I have for a Hyprland ws anim
                 onTriggered: {
-                    screenshotProc.running = false;
+                    if (!(Config.options?.light?.antiFlashbang?.enable ?? false) || !Appearance.m3colors.darkmode) {
+                        screenScope.screenshotRefreshPending = false;
+                        return;
+                    }
+                    if (screenshotProc.running) {
+                        screenScope.screenshotRefreshPending = true;
+                        return;
+                    }
+                    screenScope.screenshotRefreshPending = false;
                     screenshotProc.running = true;
                 }
             }
 
             Process {
                 id: screenshotProc
-                command: ["/usr/bin/bash", "-c", 
-                    `/usr/bin/mkdir -p '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
-                    + ` && /usr/bin/grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
+                command: ["/usr/bin/bash", "-c",
+                    `test -n '${StringUtils.shellSingleQuoteEscape(Quickshell.env("XDG_RUNTIME_DIR") || "")}'`
+                    + ` && /usr/bin/mkdir -p -m 700 '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
+                    + ` && /usr/bin/chmod 700 '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
+                    + ` && /usr/bin/timeout --signal=TERM --kill-after=1s 2s /usr/bin/grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
                     + ` | /usr/bin/magick png:- -colorspace Gray -format "%[fx:mean*100]" info:`
                 ]
                 stdout: StdioCollector {
                     id: lightnessCollector
                     onStreamFinished: {
                         // No cleanup needed - we pipe directly to magick without saving file
-                        const lightness = lightnessCollector.text
-                        const newMultiplier = root.brightnessMultiplierForLightness(parseFloat(lightness))
+                        const lightness = parseFloat(lightnessCollector.text)
+                        if (!Number.isFinite(lightness))
+                            return;
+                        const newMultiplier = root.brightnessMultiplierForLightness(lightness)
                         Brightness.getMonitorForScreen(screenScope.modelData).setBrightnessMultiplier(newMultiplier)
+                    }
+                }
+                onExited: {
+                    if (screenScope.screenshotRefreshPending) {
+                        screenScope.screenshotRefreshPending = false;
+                        if ((Config.options?.light?.antiFlashbang?.enable ?? false) && Appearance.m3colors.darkmode)
+                            screenshotTimer.restart();
                     }
                 }
             }

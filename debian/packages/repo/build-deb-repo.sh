@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build and index the Ryoku Debian APT repository and .deb packages.
 set -euo pipefail
+umask 0022
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
@@ -27,7 +28,7 @@ export RYOKU_DISTRO="debian"
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build-deb-repo: error: %s\n' "$*" >&2; exit 1; }
 
-for tool in dpkg-deb dpkg-scanpackages gzip go; do
+for tool in dpkg-deb dpkg-scanpackages gzip go gpg; do
   command -v "$tool" >/dev/null || die "missing required build tool: $tool"
 done
 
@@ -58,7 +59,14 @@ Architecture: $pkg_arch
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: $pkg_deps
 Description: $pkg_desc
+ This package provides a Ryoku component for Debian-family systems.
 EOF
+
+  # Source checkouts can preserve group-write bits, and the caller's umask may
+  # differ from CI. Keep installed files non-writable by group/other accounts;
+  # QML shared modules need read permission but are not executable programs.
+  chmod -R go-w "$staging_dir"
+  find "$staging_dir" -type f -name '*.so' -exec chmod 0644 {} +
 
   local deb_file="$POOL_DIR/${pkg_name}_${PKGVER}_${pkg_arch}.deb"
   dpkg-deb --root-owner-group --build "$staging_dir" "$deb_file"
@@ -69,16 +77,14 @@ EOF
 log "Building ryoku-archive-keyring"
 KEYRING_DIR="$WORK_DIR/keyring"
 mkdir -p "$KEYRING_DIR/usr/share/keyrings" "$KEYRING_DIR/etc/apt/sources.list.d"
-if command -v gpg >/dev/null 2>&1; then
-  KEY_CAT=$(mktemp)
-  for pubkey in "$REPO_ROOT/keys/ryoku-debian-release.pub.asc" "$REPO_ROOT/keys/ryoku-release-key.pub.asc"; do
-    [ -f "$pubkey" ] && cat "$pubkey" >> "$KEY_CAT"
-  done
-  if [ -s "$KEY_CAT" ]; then
-    gpg --dearmor < "$KEY_CAT" > "$KEYRING_DIR/usr/share/keyrings/ryoku-archive-keyring.gpg"
-  fi
-  rm -f "$KEY_CAT"
-fi
+PUBKEY="$REPO_ROOT/keys/ryoku-debian-release.pub.asc"
+EXPECTED_FPR="B52B1647EDDCDD6B8801697B13CE090A4EE44ADB"
+[ -s "$PUBKEY" ] || die "Debian repository public key is missing"
+PUBKEY_FPR=$(gpg --batch --with-colons --show-keys "$PUBKEY" | awk -F: '$1 == "fpr" { print toupper($10); exit }')
+[ "$PUBKEY_FPR" = "$EXPECTED_FPR" ] || die "Debian repository public key fingerprint does not match the pinned release key"
+gpg --batch --dearmor < "$PUBKEY" > "$KEYRING_DIR/usr/share/keyrings/ryoku-archive-keyring.gpg"
+chmod 0644 "$KEYRING_DIR/usr/share/keyrings/ryoku-archive-keyring.gpg"
+install -Dm644 "$PUBKEY" "$OUT_DIR/ryoku-debian-release.pub.asc"
 cat << 'EOF' > "$KEYRING_DIR/etc/apt/sources.list.d/ryoku.sources"
 # Ryoku Debian APT repository (GitHub Pages mirror)
 Types: deb
@@ -89,6 +95,8 @@ Signed-By: /usr/share/keyrings/ryoku-archive-keyring.gpg
 EOF
 package_deb "ryoku-archive-keyring" "all" "gpg" \
   "GnuPG archive key and apt sources list for Ryoku Debian repository" "$KEYRING_DIR"
+install -Dm644 "$KEYRING_DIR/usr/share/keyrings/ryoku-archive-keyring.gpg" \
+  "$OUT_DIR/ryoku-archive-keyring.gpg"
 
 # 2. ryoku-cli (CLI + ryoku-host)
 log "Building ryoku-cli"
@@ -115,12 +123,38 @@ RYOKU_BUILD_DIR="$SHELL_BUILD" "$REPO_ROOT/release/packages/ryoku-shell/payload.
 log "Building ryogami"
 ( cd "$REPO_ROOT/ryoku/shell/ryogami/daemon" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$SHELL_DIR/usr/bin/ryogami" . )
 chmod 755 "$SHELL_DIR/usr/bin/ryogami"
+# The daemon launches qs -c Ryogami. Ship the matching Qt Quick module beside
+# the system import path; without it, wallpaper apply works but the picker
+# fails to load its Ryoku.Ryogami import on a clean installation.
+RYOGAMI_PICKER_BUILD="$SHELL_BUILD/ryogami-picker-build" \
+  "$REPO_ROOT/ryoku/shell/ryogami/picker/build.sh" "$SHELL_BUILD/ryogami-picker-qml"
+RYOGAMI_PICKER_MODULE="$SHELL_BUILD/ryogami-picker-qml/Ryoku/Ryogami"
+[ -s "$RYOGAMI_PICKER_MODULE/qmldir" ] || die "Ryogami picker build produced no qmldir; refusing to ship an unloaded wallpaper picker"
+find "$RYOGAMI_PICKER_MODULE" -maxdepth 1 -type f -name '*.so' -print -quit | grep -q . || \
+  die "Ryogami picker build produced no native QML plugin; refusing to ship an unloaded wallpaper picker"
+install -d "$SHELL_DIR/usr/lib/qt6/qml/Ryoku"
+cp -a "$RYOGAMI_PICKER_MODULE" \
+  "$SHELL_DIR/usr/lib/qt6/qml/Ryoku/Ryogami"
+chmod -R u=rwX,go=rX "$SHELL_DIR/usr/lib/qt6/qml/Ryoku/Ryogami"
+# The daemon's `ryogami wallpaper ui` command launches qs with this entrypoint.
+# The QML plugin alone cannot open the picker, so include the entrypoint and
+# desktop launcher in the Debian package as the upstream payload does.
+install -Dm644 "$REPO_ROOT/ryoku/shell/ryogami/picker/shell.qml" \
+  "$SHELL_DIR/usr/share/ryogami/shell.qml"
+install -Dm644 "$REPO_ROOT/ryoku/shell/ryogami/picker/data/ryogami.desktop" \
+  "$SHELL_DIR/usr/share/applications/ryogami.desktop"
+install -Dm644 "$REPO_ROOT/ryoku/shell/ryogami/picker/LICENSE" \
+  "$SHELL_DIR/usr/share/licenses/ryogami/LICENSE"
+install -Dm644 "$REPO_ROOT/ryoku/shell/ryogami/picker/NOTICE" \
+  "$SHELL_DIR/usr/share/licenses/ryogami/NOTICE"
 log "Building ryoku-hub"
 ( cd "$REPO_ROOT/ryoku/hub/backend" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$SHELL_DIR/usr/bin/ryoku-hub" . )
 chmod 755 "$SHELL_DIR/usr/bin/ryoku-hub"
-if [ -f "$SHELL_DIR/usr/bin/ryoku-livewall" ] && [ ! -e "$SHELL_DIR/usr/bin/ryogami-live" ]; then
-  ln -sfn ryoku-livewall "$SHELL_DIR/usr/bin/ryogami-live"
-fi
+[ -x "$SHELL_DIR/usr/bin/ryoku-livewall" ] || \
+  die "ryoku-shell build produced no live-wallpaper player; refusing to ship a still-only package"
+ln -sfn ryoku-livewall "$SHELL_DIR/usr/bin/ryogami-live"
+[ -x "$SHELL_DIR/usr/bin/ryogami-live" ] || \
+  die "live-wallpaper command ryogami-live is missing or not executable"
 
 # Build and package ryoku-rashin (AI assistant backend, usage collectors, systemd units)
 log "Building ryoku-rashin"
@@ -150,7 +184,7 @@ if pkg-config --exists gtk+-3.0 2>/dev/null; then
   install -Dm644 "$REPO_ROOT/ryoku/rashin/app/logo.svg" "$SHELL_DIR/usr/share/icons/hicolor/scalable/apps/rashin-app.svg"
 fi
 
-package_deb "ryoku-shell" "$ARCH" "quickshell, bash" \
+package_deb "ryoku-shell" "$ARCH" "quickshell, bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel" \
   "Ryoku Desktop Shell IPC and supervision daemon" "$SHELL_DIR"
 
 # 4. ryoku-palette-bridge
@@ -175,18 +209,12 @@ log "Building ryoku-blobs"
 BLOBS_DIR="$WORK_DIR/blobs"
 BLOBS_BUILD="$WORK_DIR/build/blobs"
 mkdir -p "$BLOBS_DIR" "$BLOBS_BUILD"
-if dpkg -l qt6-shadertools-dev >/dev/null 2>&1 && dpkg -l qt6-quick3d-dev >/dev/null 2>&1; then
-  RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" build
-  RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" install "$BLOBS_DIR" systemd
-else
-  log "Qt6 shader/quick3d dev tools not available; packaging QML fallback stubs"
-  PREBUILT_BLOBS="$WORK_DIR/prebuilt-blobs"
-  mkdir -p "$PREBUILT_BLOBS/qml/Ryoku"
-  cp -a "$REPO_ROOT/debian/packages/stubs/Ryoku/Blobs" "$PREBUILT_BLOBS/qml/Ryoku/"
-  cp -a "$REPO_ROOT/debian/packages/stubs/Ryoku/Spatial3D" "$PREBUILT_BLOBS/qml/Ryoku/"
-  RYOKU_PREBUILT_DIR="$PREBUILT_BLOBS" RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" build
-  RYOKU_PREBUILT_DIR="$PREBUILT_BLOBS" RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" install "$BLOBS_DIR" systemd
-fi
+RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" build
+RYOKU_BUILD_DIR="$BLOBS_BUILD" "$REPO_ROOT/release/packages/ryoku-blobs/payload.sh" install "$BLOBS_DIR" systemd
+for module in Blobs Spatial3D; do
+  find "$BLOBS_DIR/usr/lib/qt6/qml/Ryoku/$module" -maxdepth 1 -type f -name '*.so' -print -quit | grep -q . || \
+    die "Qt QML module Ryoku/$module has no native plugin; refusing to package fallback stubs"
+done
 # Debian Qt 6.8 compat: install RectangularShadow stub into QtQuick/Effects
 # (RectangularShadow was added in Qt 6.9; this stub uses MultiEffect as fallback)
 install -Dm644 "$REPO_ROOT/debian/packages/stubs/QtQuick/Effects/RectangularShadow.qml" \
@@ -205,7 +233,7 @@ fi
 exit 0
 EOF
 chmod 755 "$BLOBS_DIR/DEBIAN/postinst"
-package_deb "ryoku-blobs" "$ARCH" "quickshell" \
+package_deb "ryoku-blobs" "$ARCH" "quickshell, libc6 (>= 2.34), qml6-module-qtquick3d" \
   "Ryoku Blobs and Spatial3D QML components" "$BLOBS_DIR"
 
 # 6. ryoku-desktop-hyprland
@@ -221,13 +249,13 @@ rm -rf "$HYPR_DIR/usr/share/ryoku/config/hypr/CHANGELOG.md" \
 # plugin from the package-builder host into a generic Debian/Ubuntu package;
 # Ryoku Hub builds the matching plugin on the user's installed compositor.
 package_deb "ryoku-desktop-hyprland" "$ARCH" \
-  "hyprland, ryoku-shell, git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev" \
+  "hyprland, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev" \
   "Ryoku Desktop Hyprland compositor integration and configuration" "$HYPR_DIR"
 
 # 7a. starship — build a minimal .deb from the official musl binary (no Rust toolchain required)
 log "Building ryoku-starship (starship prompt pre-built)"
 STARSHIP_DIR="$WORK_DIR/starship"
-mkdir -p "$STARSHIP_DIR/usr/local/bin" \
+mkdir -p "$STARSHIP_DIR/usr/bin" \
          "$STARSHIP_DIR/usr/share/fish/vendor_conf.d" \
          "$STARSHIP_DIR/DEBIAN"
 # Prefer a matching local binary for offline builds; otherwise download the pinned
@@ -242,11 +270,11 @@ if [ -z "$STARSHIP_LOCAL_BIN" ] && command -v starship >/dev/null 2>&1; then
 fi
 if [ -n "$STARSHIP_LOCAL_BIN" ] && [ -x "$STARSHIP_LOCAL_BIN" ] && \
    "$STARSHIP_LOCAL_BIN" --version 2>/dev/null | grep -q "^starship ${STARSHIP_VERSION}$"; then
-  install -Dm755 "$STARSHIP_LOCAL_BIN" "$STARSHIP_DIR/usr/local/bin/starship"
+  install -Dm755 "$STARSHIP_LOCAL_BIN" "$STARSHIP_DIR/usr/bin/starship"
   log "Using local starship $STARSHIP_VERSION binary"
 elif curl -fsSL --retry 3 -o "$STARSHIP_TMP/starship.tar.gz" "$STARSHIP_URL" 2>/dev/null; then
   tar -xzf "$STARSHIP_TMP/starship.tar.gz" -C "$STARSHIP_TMP"
-  install -Dm755 "$STARSHIP_TMP/starship" "$STARSHIP_DIR/usr/local/bin/starship"
+  install -Dm755 "$STARSHIP_TMP/starship" "$STARSHIP_DIR/usr/bin/starship"
   # Fish auto-init: create a vendor conf.d snippet so every fish session loads starship
   cat > "$STARSHIP_DIR/usr/share/fish/vendor_conf.d/ryoku-starship.fish" <<'FISH'
 # Ryoku: initialise starship prompt for fish
@@ -329,6 +357,33 @@ DESKTOP_DIR="$WORK_DIR/desktop"
 DESKTOP_BUILD="$WORK_DIR/build/desktop"
 mkdir -p "$DESKTOP_DIR" "$DESKTOP_BUILD"
 RYOKU_BUILD_DIR="$DESKTOP_BUILD" "$REPO_ROOT/release/packages/ryoku-desktop/payload.sh" install "$DESKTOP_DIR" systemd
+DESKTOP_SHORTCUTS_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/DesktopShortcuts.qml"
+DESKTOP_SHORTCUTS_HELPER="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/desktop_shortcuts.py"
+LAUNCHER_GRID_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/launcher/variants/main/ResultGrid.qml"
+LAUNCHER_MAIN_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/launcher/variants/main/Launcher.qml"
+APP_CONTEXT_DIALOG_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/DesktopShortcutContextDialog.qml"
+APP_SET_PICKER_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/hub/AppSetPicker.qml"
+APP_SOURCE_BIN="$SHELL_DIR/usr/bin/ryoku-app-source"
+[ -s "$DESKTOP_SHORTCUTS_QML" ] || die "ryoku-desktop payload is missing DesktopShortcuts.qml"
+[ -s "$DESKTOP_SHORTCUTS_HELPER" ] || die "ryoku-desktop payload is missing the XDG Desktop inventory helper"
+[ -s "$LAUNCHER_GRID_QML" ] || die "ryoku-desktop payload is missing the all-apps grid"
+[ -s "$LAUNCHER_MAIN_QML" ] || die "ryoku-desktop payload is missing the launcher entrypoint"
+[ -s "$APP_CONTEXT_DIALOG_QML" ] || die "ryoku-desktop payload is missing the application context dialog"
+[ -s "$APP_SET_PICKER_QML" ] || die "ryoku-desktop payload is missing the launcher app settings picker"
+[ -x "$APP_SOURCE_BIN" ] || die "ryoku-shell payload is missing the application source resolver"
+grep -Fq 'signal contextRequested' "$LAUNCHER_GRID_QML" || die "the all-apps grid must expose its application context action"
+grep -Fq 'DesktopShortcutContextDialog' "$LAUNCHER_MAIN_QML" || die "the launcher must connect application context actions to the shared uninstall dialog"
+grep -Fq 'uninstallOnly: true' "$LAUNCHER_MAIN_QML" || die "the launcher context dialog must expose only its safe uninstall flow"
+grep -Fq 'ryoku-app-source' "$APP_CONTEXT_DIALOG_QML" || die "the application context dialog must resolve and verify an app's package source"
+grep -Fq 'DesktopShortcutContextDialog' "$APP_SET_PICKER_QML" || die "the launcher app settings picker must connect app context actions to uninstall"
+grep -Fq 'id: "moveTo"' "$APP_CONTEXT_DIALOG_QML" || die "desktop files and folders must expose the Move to action"
+grep -Fq 'More actions in file manager' "$APP_CONTEXT_DIALOG_QML" || die "desktop items must offer access to host file-manager actions"
+grep -Fq -- '"--move-item"' "$DESKTOP_SHORTCUTS_HELPER" || die "the packaged desktop helper must support moving a selected file or folder"
+grep -q '^import stage\.modules\.common\.functions$' "$DESKTOP_SHORTCUTS_QML" || \
+  die "DesktopShortcuts.qml must import the FileUtils module used by its XDG Desktop scanner"
+COMPLETION_HOOKS=$(grep -cE '^[[:space:]]*Component\.onCompleted:' "$DESKTOP_SHORTCUTS_QML" || true)
+[ "$COMPLETION_HOOKS" -eq 1 ] || \
+  die "DesktopShortcuts.qml must keep its startup actions in one Component.onCompleted handler"
 mkdir -p "$DESKTOP_DIR/usr/lib/x86_64-linux-gnu/qt6/qml"
 ln -sfn /usr/lib/qt6/qml/Ryoku "$DESKTOP_DIR/usr/lib/x86_64-linux-gnu/qt6/qml/Ryoku"
 if [ -f "$REPO_ROOT/debian/packages/fonts/MaterialSymbolsRounded.ttf" ]; then
@@ -350,24 +405,6 @@ NotShowIn=Hyprland;
 NoDisplay=true
 X-GNOME-Autostart-Phase=Initialization
 EOF
-mkdir -p "$DESKTOP_DIR/etc/xdg/plasma-workspace/env"
-cat << 'EOF' > "$DESKTOP_DIR/etc/xdg/plasma-workspace/env/00-ryoku-clean.sh"
-#!/bin/sh
-# Sourced by startplasma-wayland / startplasma-x11 BEFORE kwin_wayland and plasmashell
-# start, ensuring Ryoku/Hyprland variables never leak into KDE Plasma.
-unset RYOKU_SESSION_KEY RYOKU_ACTIVE RYOKU_WM RYOKU_POLKIT_AGENT \
-  QT_QPA_PLATFORMTHEME QT_WAYLAND_DISABLE_WINDOWDECORATION \
-  QT_QPA_PLATFORM QT_AUTO_SCREEN_SCALE_FACTOR QT_WAYLAND_RECONNECT \
-  GSK_RENDERER GDK_BACKEND GTK_THEME GTK_DECORATION_LAYOUT \
-  ELECTRON_OZONE_PLATFORM_HINT \
-  XCURSOR_THEME XCURSOR_SIZE HYPRCURSOR_THEME HYPRCURSOR_SIZE \
-  HYPRLAND_CMD HYPRLAND_NO_SD_NOTIFY
-
-if [ -x /usr/bin/ryoku-session-guard ]; then
-  /usr/bin/ryoku-session-guard enter-other >/dev/null 2>&1 || true
-fi
-EOF
-chmod +x "$DESKTOP_DIR/etc/xdg/plasma-workspace/env/00-ryoku-clean.sh"
 mkdir -p "$DESKTOP_DIR/usr/share/wayland-sessions"
 cat << 'EOF' > "$DESKTOP_DIR/usr/share/wayland-sessions/ryoku-hyprland.desktop"
 [Desktop Entry]
@@ -479,7 +516,7 @@ chmod 755 "$DESKTOP_DIR/DEBIAN/postinst"
 
 find "$DESKTOP_DIR/usr/share/ryoku" \( -name "README.md" -o -name "__pycache__" -o -name "*.pyc" \) -exec rm -rf {} + 2>/dev/null || true
 package_deb "ryoku-desktop" "$ARCH" \
-  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, pipewire-audio, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin" \
+  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin" \
   "Ryoku Desktop Environment (metapackage and system configuration)" "$DESKTOP_DIR"
 
 # 8. Index packages into repository
@@ -499,24 +536,28 @@ apt-ftparchive \
   release "$OUT_DIR/dists/$SUITE" > "$WORK_DIR/Release.tmp"
 cat "$WORK_DIR/Release.tmp" > "$OUT_DIR/dists/$SUITE/Release"
 
-# Sign Release (Release.gpg + InRelease) and pool SHA256SUMS if signing key is available
-SIGN_KEY="${RYOKU_GPG_KEY:-packaging@ryoku.dev}"
-if command -v gpg >/dev/null 2>&1 && gpg --list-secret-keys "$SIGN_KEY" >/dev/null 2>&1; then
-  log "Signing APT Release & SHA256SUMS with GPG key ($SIGN_KEY)"
-  gpg --batch --yes --pinentry-mode loopback -u "$SIGN_KEY" -abs \
+# Sign Release (Release.gpg + InRelease) and pool SHA256SUMS.
+# The isolated build job must opt out explicitly; only the protected signer job
+# may turn this unsigned staging repository into publishable release artifacts.
+if [ "${RYOKU_SKIP_APT_SIGNING:-0}" = "1" ]; then
+  log "APT signing skipped for isolated build staging; this output must not be published"
+else
+  SIGN_KEY="${RYOKU_GPG_KEY:-packaging@ryoku.dev}"
+  gpg --batch --list-secret-keys "$SIGN_KEY" >/dev/null 2>&1 || \
+    die "GPG secret key '$SIGN_KEY' is required (set RYOKU_SKIP_APT_SIGNING=1 only for isolated staging)"
+  SECRET_FPR=$(gpg --batch --with-colons --list-secret-keys "$SIGN_KEY" | awk -F: '$1 == "fpr" { print toupper($10); exit }')
+  [ "$SECRET_FPR" = "$EXPECTED_FPR" ] || die "GPG secret key fingerprint does not match the pinned Debian release key"
+  log "Signing APT Release & SHA256SUMS with the pinned Debian release key"
+  gpg --batch --yes --pinentry-mode loopback -u "$EXPECTED_FPR" -abs \
     -o "$OUT_DIR/dists/$SUITE/Release.gpg" "$OUT_DIR/dists/$SUITE/Release"
-  gpg --batch --yes --pinentry-mode loopback -u "$SIGN_KEY" --clearsign \
+  gpg --batch --yes --pinentry-mode loopback -u "$EXPECTED_FPR" --clearsign \
     -o "$OUT_DIR/dists/$SUITE/InRelease" "$OUT_DIR/dists/$SUITE/Release"
   (
     cd "$POOL_DIR"
     sha256sum *.deb > SHA256SUMS
-    gpg --batch --yes --pinentry-mode loopback -u "$SIGN_KEY" --clearsign \
+    gpg --batch --yes --pinentry-mode loopback -u "$EXPECTED_FPR" --clearsign \
       -o SHA256SUMS.asc SHA256SUMS
   )
-  [ -f "$REPO_ROOT/keys/ryoku-debian-release.pub.asc" ] && \
-    cp "$REPO_ROOT/keys/ryoku-debian-release.pub.asc" "$OUT_DIR/ryoku-debian-release.pub.asc"
-else
-  log "Warning: GPG secret key '$SIGN_KEY' not found; Release left unsigned"
 fi
 
 # 7. release.json for ryoku update

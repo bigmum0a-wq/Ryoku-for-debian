@@ -12,11 +12,20 @@ else
 fi
 [[ $session =~ ^[A-Za-z0-9_.-]+$ ]] || exit 2
 
-runtime=${XDG_RUNTIME_DIR:-/tmp}
+runtime=${XDG_RUNTIME_DIR:-}
+runtime_mode=""
+if [[ -n "$runtime" && "$runtime" == /* && -d "$runtime" && ! -L "$runtime" && -O "$runtime" ]]; then
+    runtime_mode="$(stat -c '%a' -- "$runtime")" || runtime_mode=""
+fi
+if [[ ! "$runtime_mode" =~ ^[0-7]{3,4}$ ]] || (( (8#$runtime_mode & 077) != 0 )); then
+    echo "qylock: a private XDG_RUNTIME_DIR owned by this user is required" >&2
+    exit 1
+fi
 marker="$runtime/qylock.$session.locked"
 expected="$runtime/qylock.$session.expected"
 lock="$runtime/qylock.$session.proof.lock"
 
+umask 077
 exec 8>"$lock"
 flock 8
 read_value() {

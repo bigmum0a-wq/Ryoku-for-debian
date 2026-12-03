@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Quick ShaderTools Multimedia GuiPrivate)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Quick ShaderTools Multimedia Gui)
 
 # The header alone: src/core/gpudevices.cpp defines VK_NO_PROTOTYPES and resolves
 # every entry point through QLibrary at run time, so the loader is a runtime
@@ -114,7 +114,7 @@ endif()
 # Relocatable: the plugin finds its backing library through an $ORIGIN rpath.
 set_target_properties(ryogami-picker ryogami-pickerplugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Ryoku/Ryogami")
-set_target_properties(ryogami-pickerplugin PROPERTIES
+set_target_properties(ryogami-picker ryogami-pickerplugin PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH ON)
 

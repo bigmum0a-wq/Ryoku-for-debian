@@ -41,6 +41,10 @@ Item {
     property string addUrl: ""
     property var inspected: null
     property var picked: ({})
+    property bool windowButtonsEnabled: true
+    property bool windowButtonsAvailable: false
+    property string windowButtonsPosition: "left"
+    property bool windowButtonsBusy: false
 
     readonly property var extras: (pg.roster.plugins || []).filter(function (p) { return !p.bundled; })
     readonly property var stale: (pg.roster.plugins || []).filter(function (p) { return p.status === "stale" && p.rebuildable; })
@@ -48,6 +52,25 @@ Item {
     readonly property bool canBuild: pg.roster.toolchain ? pg.roster.toolchain.ok === true : false
 
     function refresh() { listProc.running = true }
+    function refreshWindowButtons() {
+        if (!windowButtonsStatusProc.running) windowButtonsStatusProc.running = true;
+        if (!windowButtonsAvailabilityProc.running) windowButtonsAvailabilityProc.running = true;
+        if (!windowButtonsPositionProc.running) windowButtonsPositionProc.running = true;
+    }
+    function setWindowButtonsEnabled(on) {
+        if (pg.windowButtonsBusy) return;
+        pg.windowButtonsEnabled = on;
+        pg.windowButtonsBusy = true;
+        windowButtonsActionProc.command = ["ryoku-hyprbars-init", "--set", on ? "on" : "off"];
+        windowButtonsActionProc.running = true;
+    }
+    function setWindowButtonsPosition(position) {
+        if (pg.windowButtonsBusy || (position !== "left" && position !== "right")) return;
+        pg.windowButtonsPosition = position;
+        pg.windowButtonsBusy = true;
+        windowButtonsActionProc.command = ["ryoku-hyprbars-init", "--set-position", position];
+        windowButtonsActionProc.running = true;
+    }
     function infoFor(id) {
         var ps = pg.roster.plugins || [];
         for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i];
@@ -245,6 +268,49 @@ Item {
         stderr: SplitParser { onRead: (line) => { if (line.trim() !== "") pg.log = pg.log.concat([line]); } }
         onExited: (code) => pg.finish(code, actOut.text)
     }
+    Process {
+        id: windowButtonsStatusProc
+        command: ["ryoku-hyprbars-init", "--status"]
+        stdout: StdioCollector { id: windowButtonsStatusOut }
+        onExited: (code) => {
+            if (code === 0) pg.windowButtonsEnabled = windowButtonsStatusOut.text.trim() !== "false";
+        }
+    }
+    Process {
+        id: windowButtonsAvailabilityProc
+        command: ["ryoku-hyprbars-init", "--available"]
+        stdout: StdioCollector { id: windowButtonsAvailabilityOut }
+        onExited: (code) => {
+            pg.windowButtonsAvailable = code === 0 && windowButtonsAvailabilityOut.text.trim() === "true";
+        }
+    }
+    Process {
+        id: windowButtonsPositionProc
+        command: ["ryoku-hyprbars-init", "--position"]
+        stdout: StdioCollector { id: windowButtonsPositionOut }
+        onExited: (code) => {
+            if (code === 0) {
+                const position = windowButtonsPositionOut.text.trim();
+                pg.windowButtonsPosition = position === "right" ? "right" : "left";
+            }
+        }
+    }
+    Process {
+        id: windowButtonsActionProc
+        stderr: StdioCollector { id: windowButtonsActionErr }
+        onExited: (code) => {
+            pg.windowButtonsBusy = false;
+            if (code !== 0) pg.notice = windowButtonsActionErr.text.trim() || I18n.tr("Couldn't apply the window-button setting.");
+            pg.refreshWindowButtons();
+        }
+    }
+    Component.onCompleted: pg.refreshWindowButtons()
+    Timer {
+        interval: 10000
+        repeat: true
+        running: pg.visible
+        onTriggered: pg.refreshWindowButtons()
+    }
     // a Save reloads the compositor, which loads what the draft turned on: read
     // the roster back once that has settled
     Connections {
@@ -297,6 +363,7 @@ Item {
         eyebrow: pg.pEyebrow
         blurb: pg.pBlurb
         query: pg.hub ? pg.hub.query : ""
+        tailTabs: ["Window buttons"]
         onEdited: (k, v) => { if (pg.hub) pg.hub.hyprEdit(k, v); }
         onPickRequested: (r) => { if (pg.hub) pg.hub.openPick(r); }
 
@@ -358,6 +425,60 @@ Item {
                 text: I18n.tr("Plugins cannot be built on this machine. Missing build tools: %1.")
                     .arg(((pg.roster.toolchain && pg.roster.toolchain.missing) || []).join(", "))
                 color: Tokens.inkMuted; font.family: Tokens.ui; font.pixelSize: Tokens.fSmall
+            }
+
+            SettingCard {
+                width: parent.width
+                visible: pg.idForTab(sp.tab) === "hyprbars"
+                title: I18n.tr("RYOKU WINDOW BUTTONS")
+
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    label: I18n.tr("Enable Ryoku's window buttons")
+                    desc: I18n.tr("Use Ryoku's close, stash and resize controls. The generic Hyprbars buttons are not added.")
+                    Sw {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        on: pg.windowButtonsEnabled
+                        enabled: pg.windowButtonsAvailable && !pg.windowButtonsBusy
+                        onToggled: (v) => pg.setWindowButtonsEnabled(v)
+                    }
+                }
+                SettingRow {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    label: I18n.tr("Button alignment")
+                    desc: I18n.tr("Place the controls at the left or right end of each title bar.")
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s2
+                        Btn {
+                            compact: true
+                            primary: pg.windowButtonsPosition === "left"
+                            armed: pg.windowButtonsAvailable && !pg.windowButtonsBusy
+                            text: I18n.tr("LEFT")
+                            onAct: pg.setWindowButtonsPosition("left")
+                        }
+                        Btn {
+                            compact: true
+                            primary: pg.windowButtonsPosition === "right"
+                            armed: pg.windowButtonsAvailable && !pg.windowButtonsBusy
+                            text: I18n.tr("RIGHT")
+                            onAct: pg.setWindowButtonsPosition("right")
+                        }
+                    }
+                }
+                Text {
+                    visible: !pg.windowButtonsAvailable
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: I18n.tr("Build or rebuild Hyprbars in the status card below before changing these controls.")
+                    color: Tokens.inkMuted
+                    font.family: Tokens.ui
+                    font.pixelSize: Tokens.fSmall
+                }
             }
 
             // the card for the plugin whose tab is open

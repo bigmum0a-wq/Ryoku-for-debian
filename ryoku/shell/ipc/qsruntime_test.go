@@ -64,7 +64,7 @@ func startLockHolder(t *testing.T, path string) {
 // with flock, and the two families do not see each other, so a live instance
 // read as dead and its ipc.sock was deleted under it.
 func TestPruneKeepsAnInstanceHoldingARecordLock(t *testing.T) {
-	rt := t.TempDir()
+	rt := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	root := filepath.Join(rt, "quickshell", "by-id")
 
@@ -96,7 +96,7 @@ func TestPruneKeepsAnInstanceHoldingARecordLock(t *testing.T) {
 }
 
 func TestPruneRemovesAnInstanceNobodyHolds(t *testing.T) {
-	rt := t.TempDir()
+	rt := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	dead := filepath.Join(rt, "quickshell", "by-id", "dead")
 	if err := os.MkdirAll(dead, 0o755); err != nil {
@@ -115,7 +115,7 @@ func TestPruneRemovesAnInstanceNobodyHolds(t *testing.T) {
 // An instance that has not written its lock yet is still live, and the by-pid
 // link naming it is the proof.
 func TestPruneKeepsAStartingInstanceALivePidClaims(t *testing.T) {
-	rt := t.TempDir()
+	rt := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	starting := filepath.Join(rt, "quickshell", "by-id", "starting")
 	byPid := filepath.Join(rt, "quickshell", "by-pid")
@@ -137,7 +137,7 @@ func TestPruneKeepsAStartingInstanceALivePidClaims(t *testing.T) {
 }
 
 func TestPruneClearsDanglingIndexLinks(t *testing.T) {
-	rt := t.TempDir()
+	rt := testPrivateRuntimeDir(t)
 	t.Setenv("XDG_RUNTIME_DIR", rt)
 	root := filepath.Join(rt, "quickshell", "by-id")
 	if err := os.MkdirAll(root, 0o755); err != nil {

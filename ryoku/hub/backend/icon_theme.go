@@ -192,7 +192,6 @@ func applyIconTheme(theme string) error {
 		{filepath.Join(configHome(), "gtk-3.0", "settings.ini"), "Settings", "gtk-icon-theme-name"},
 		{filepath.Join(configHome(), "gtk-4.0", "settings.ini"), "Settings", "gtk-icon-theme-name"},
 		{filepath.Join(configHome(), "qt6ct", "qt6ct.conf"), "Appearance", "icon_theme"},
-		{filepath.Join(configHome(), "kdeglobals"), "Icons", "Theme"},
 	}
 	for _, write := range writes {
 		if err := setINIFileValue(write.path, write.section, write.key, theme); err != nil {

@@ -66,7 +66,7 @@ Item {
         running: true
         onTriggered: root.introWave = false
     }
-    readonly property var items: DesktopShortcuts.itemsFor(root.screenName)
+    readonly property var items: DesktopShortcuts.visibleItemsFor(root.screenName)
     readonly property bool dialogOpen: contextDialog.active || groupPopup.active
     property string dropTargetId: ""
     property string contextId: ""

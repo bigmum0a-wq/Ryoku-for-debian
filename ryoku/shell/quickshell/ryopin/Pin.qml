@@ -87,8 +87,12 @@ PanelWindow {
     }
     function copyShot() { Quickshell.execDetached(["ryoku-shell", "clip-copy", "image/png", entry.path]); }
     function copyLink() {
+        const runtime = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        if (runtime.length === 0) return;
+        const tempPath = runtime + "/ryoku-pin-link-" + Date.now() + "-"
+            + Math.floor(Math.random() * 1000000000) + ".txt";
         Quickshell.execDetached(["sh", "-c", "printf %s \"$1\" > \"$2\"; ryoku-shell clip-copy text/plain \"$2\"",
-            "sh", entry.path, "/tmp/ryopin-path.txt"]);
+            "sh", entry.path, tempPath]);
     }
     function closeSelf() { pin.closed(entry.path); }
 

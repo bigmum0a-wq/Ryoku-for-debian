@@ -19,7 +19,7 @@ Item {
     property bool expanded: false
     property string lastRaw: ""
 
-    readonly property string stateFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-winstash-open"
+    readonly property string stateFile: Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-winstash-open" : ""
     readonly property string winstashCmd: "BIN=$([ -x \"$HOME/.local/bin/ryoku-winstash\" ] && echo \"$HOME/.local/bin/ryoku-winstash\" || echo ryoku-winstash)"
 
     readonly property int orbSize: Math.round(64 * s)

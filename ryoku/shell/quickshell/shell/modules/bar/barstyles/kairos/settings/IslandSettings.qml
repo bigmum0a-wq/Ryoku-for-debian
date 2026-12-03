@@ -80,7 +80,7 @@ Scope {
     }
 
     readonly property string _sockPath:
-        (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-shell.sock"
+        Quickshell.env("XDG_RUNTIME_DIR") ? Quickshell.env("XDG_RUNTIME_DIR") + "/ryoku-shell.sock" : ""
 
     Socket {
         id: _ctl
