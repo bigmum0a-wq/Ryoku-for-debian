@@ -24,6 +24,8 @@ fi
 export RYOKU_SRC="$REPO_ROOT"
 export RYOKU_PKGVER="$PKGVER"
 export RYOKU_DISTRO="debian"
+# Containerized CI checkouts can trigger git safe.directory errors during `go build`.
+export GOFLAGS="${GOFLAGS:+${GOFLAGS} }-buildvcs=false"
 
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build-deb-repo: error: %s\n' "$*" >&2; exit 1; }

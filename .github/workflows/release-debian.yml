@@ -108,6 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 0022
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           RYOKU_SKIP_APT_SIGNING=1 RYOKU_PKGVER="$PKGVER" \
             bash debian/packages/repo/build-deb-repo.sh
           mkdir -p stage
