@@ -97,7 +97,7 @@ path, starting from a stock Void installation.
 
 This fork (`debian/port`) adapts Ryoku Desktop for **Debian** (targeting `trixie` / testing-era bases) with native `.deb` packaging, APT/dpkg integration (`ryoku-host`), and desktop fixes:
 
-- **7 native `.deb` packages:** `ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell` (with `ryoku-hub`, `ryogami`, and FFmpeg-enabled `ryoku-livewall`/`ryogami-live`), `ryoku-cli`, `ryoku-palette-bridge`, `ryoku-blobs`, and `ryoku-archive-keyring`.
+- **10 native `.deb` packages:** `ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell` (with `ryoku-hub`, `ryogami`, `ryoku-rashin`, and FFmpeg-enabled `ryoku-livewall`/`ryogami-live`), `ryoku-cli`, `ryoku-palette-bridge`, `ryoku-blobs`, `ryoku-archive-keyring`, `ryoku-starship`, `ryoku-matugen`, and pinned `quickshell` (`0.3.2-1+ryoku1` built against Debian Trixie Qt 6.8.2).
 - **Signed Releases & APT Security:** Signed with an **Ed25519** GPG release key (`InRelease`, `Release.gpg`, and `SHA256SUMS.asc`), with the public key bundled in `ryoku-archive-keyring` (`/usr/share/keyrings/ryoku-archive-keyring.gpg`).
 - **Desktop & App Integration:**
   - **Keyring & Electron/VS Code:** `gnome-keyring-daemon` (`org.freedesktop.secrets`) + `gnome-libsecret` configuration.
@@ -110,7 +110,7 @@ This fork (`debian/port`) adapts Ryoku Desktop for **Debian** (targeting `trixie
 
 | Area | Upstream (`Ryoku-dev/ryoku`) | This Fork (`Ryoku-for-debian`) |
 |---|---|---|
-| **Packaging & Repo** | Arch (`pacman`), Void (`xbps`), Fedora (`rpm`) + R2 hosting | Native `.deb` (7 packages) + APT repository on GitHub Pages, signed with Ed25519 GPG |
+| **Packaging & Repo** | Arch (`pacman`), Void (`xbps`), Fedora (`rpm`) + R2 hosting | Native `.deb` (10 packages incl. pinned `quickshell 0.3.2`) + APT repository on GitHub Pages, signed with Ed25519 GPG |
 | **Host Abstraction** | Arch/Void/Fedora package names | `translations.tsv` mapping + APT/dpkg support in `ryoku-host` |
 | **Compositors** | Hyprland, niri, Wayfire | **Hyprland** only |
 | **Lock-Screen Cursor** | Hardware cursors enabled by default | `cursor.no_hardware_cursors = 1` in `misc.lua` (fixes cursor disappearing on Intel UHD 620 during `WlSessionLock`) |
@@ -157,14 +157,14 @@ ryoku materialize
 2. Extract and install:
 
 ```bash
-tar -xzf ryoku-deb-repo-1.2.4-6.tar.gz
+tar -xzf ryoku-deb-repo-1.2.4-8-6.tar.gz
 sudo dpkg -i out/pool/main/r/ryoku/ryoku-archive-keyring_*.deb
 sudo apt-get update
 sudo apt-get install -y out/pool/main/r/ryoku/*.deb
 ryoku materialize
 ```
 
-3. Log out and select the **Hyprland** session on your display manager. Press **`Super + ,`** to open Settings (`ryoku-hub`).
+3. Log out and select the **Ryoku (Hyprland)** session on your display manager. Press **`Super + ,`** to open Settings (`ryoku-hub`).
 
 For a full reinstall guide (online script, offline tarball, or building from source + full dependency list), see [debian-port/INSTALL.md](debian-port/INSTALL.md) and [debian-port/install-deps.sh](debian-port/install-deps.sh).
 
