@@ -56,7 +56,7 @@ specific experiment, not a claim that Debian packages are generally compatible
 with Ubuntu.
 
 Starting with Ryoku package version `1.2.4-8-6`, the signed Ryoku APT pool
-will include Quickshell `0.3.2-1+ryoku1`, built against the Qt ABI in the
+includes Quickshell `0.3.2-1+ryoku1`, built against the Qt ABI in the
 Debian Trixie builder. This replaces the host repository's Quickshell 0.3.0
 for Ryoku installs and includes the upstream IPC-handler teardown fix. The
 package's generated Qt dependencies prevent APT from installing it where that
@@ -65,6 +65,17 @@ Debian 13 it is available in the official
 [`trixie-backports`](https://packages.debian.org/trixie-backports/hyprsunset)
 archive. Do not substitute Debian backports instructions for Ubuntu package
 sources.
+
+On **Ubuntu** (where Debian `trixie-backports` must not be added), those
+dependencies were tested via Ubuntu PPAs before installing Ryoku:
+
+```bash
+sudo add-apt-repository ppa:avengemedia/danklinux
+sudo add-apt-repository ppa:cppiber/hyprland
+sudo apt update
+apt-cache policy quickshell hyprsunset
+sudo apt-get -s install quickshell hyprsunset
+```
 
 Do not add the complete Debian Trixie suite to Ubuntu's normal APT sources.
 APT can otherwise select Debian libraries or upgrades that replace Ubuntu
