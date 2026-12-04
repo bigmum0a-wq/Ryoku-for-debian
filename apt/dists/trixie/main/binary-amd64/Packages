@@ -1,98 +1,153 @@
+Package: quickshell
+Version: 0.3.2-1+ryoku1
+Architecture: amd64
+Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
+Depends: libc6 (>= 2.38), libdrm2 (>= 2.4.109), libegl1, libgbm1 (>= 21.3.0~rc1), libglib2.0-0t64 (>= 2.80.0), libjemalloc2 (>= 5.3.0), libopengl0, libpam0g (>= 1.4.0), libpipewire-0.3-0t64 (>= 0.3.1), libpolkit-agent-1-0 (>= 0.99), libpolkit-gobject-1-0 (>= 0.94), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6network6 (>= 6.1.2), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libqt6waylandclient6 (>= 6.6.0), libqt6widgets6 (>= 6.1.2), libstdc++6 (>= 14), libunwind8, libwayland-client0 (>= 1.20.0), libxcb1, qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), zlib1g (>= 1:1.1.4), hicolor-icon-theme, libqt6svg6
+Filename: pool/main/r/ryoku/quickshell_0.3.2-1+ryoku1_amd64.deb
+Size: 2505032
+MD5sum: a269a9934abc5936e7d14c2bcaa40f13
+SHA1: 4c48997d85e9e397bb6cdb88e4020ed2cd14c005
+SHA256: abef2bc23a4c18a5be2fc3d2c186f15881dacb300e173910627709133512438a
+Section: x11
+Priority: optional
+Description: Qt Quick toolkit for Ryoku desktop shells
+ Quickshell 0.3.2 built against the Qt version on the Debian package builder.
+ This build includes upstream IPC handler lifecycle fixes and Ryoku features.
+
 Package: ryoku-archive-keyring
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: all
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: gpg
-Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.2.4-7-1_all.deb
-Size: 1448
-MD5sum: 7f3fa602be34db57440a7c902dc6adb1
-SHA1: 5fbcd969b1720d960cfc7cdf1e3fafefb562f4ab
-SHA256: 0796772e9598438ea9a8dcc636621a8b184b32b7cbd5aa7f85b913288e4ba0bc
+Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.2.4-8-6_all.deb
+Size: 1324
+MD5sum: 09bf85bdac4a4a7129ae80258f62be5e
+SHA1: 6c40c50de8c241df5ffd0a3aa8a62898850b8cb4
+SHA256: 33c7ea933c2269033efed370542fb93c565aa1626b8f29e78e4b055a834a4662
 Section: x11
 Priority: optional
 Description: GnuPG archive key and apt sources list for Ryoku Debian repository
+ This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-blobs
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: quickshell
-Filename: pool/main/r/ryoku/ryoku-blobs_1.2.4-7-1_amd64.deb
-Size: 3728
-MD5sum: ac1437fc27fde4ecbb10e36e071cbcba
-SHA1: d42792d479bcc73eecd43511a7675589eaca19d6
-SHA256: f23d0e96436509143870525195429f2835dd373c49f17ab685b7d783ae378e99
+Depends: quickshell (>= 0.3.2-1+ryoku1), libc6 (>= 2.34), qml6-module-qtquick3d
+Filename: pool/main/r/ryoku/ryoku-blobs_1.2.4-8-6_amd64.deb
+Size: 281764
+MD5sum: 0a548c7c9daf8412822bb9622715c700
+SHA1: 6e9818ea4e73d2f554dfcb908cdd186241adcd1d
+SHA256: eedfd3d624ada06609ee7ae4b6cb768e5e017feaf9e40c7c35c7ac971d1bf460
 Section: x11
 Priority: optional
 Description: Ryoku Blobs and Spatial3D QML components
+ This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-cli
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: apt, dpkg, systemd
-Filename: pool/main/r/ryoku/ryoku-cli_1.2.4-7-1_amd64.deb
-Size: 4363688
-MD5sum: ae085e1a8b18aba73dd45f2fee0c59e6
-SHA1: 21be5dd019c83edffcb34009a3d700e4c0d6df68
-SHA256: 177d4c7d0fa9ea1d271f3ce52fad70a59394f013e331f39e2b50fe93db00ebdf
+Filename: pool/main/r/ryoku/ryoku-cli_1.2.4-8-6_amd64.deb
+Size: 4364596
+MD5sum: ca4f2a24305ba2125222e40d304ac8c6
+SHA1: 637b4460259a4f8e052326a7eb095bfca421cc7a
+SHA256: e24d5c48c3e45b907983a97f2842fc0261e755e0e8522ea589123e4df432f545
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Control Plane and Host Abstraction
+ This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-desktop
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: ryoku-cli (>= 1.2.4-7-1), ryoku-shell (>= 1.2.4-7-1), ryoku-palette-bridge (>= 1.2.4-7-1), ryoku-blobs (>= 1.2.4-7-1), ryoku-desktop-hyprland (>= 1.2.4-7-1), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, wireplumber, pipewire, pipewire-pulse, pipewire-audio, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, kdeconnect, librsvg2-bin
-Filename: pool/main/r/ryoku/ryoku-desktop_1.2.4-7-1_amd64.deb
-Size: 50220872
-MD5sum: 5418d404ea689304414e31c77f2e026c
-SHA1: 8cdef1ba73158005ae9a4190a01ae6dc37db6263
-SHA256: 4a21e020ce41039baa60cf7dfbafc600dd3a54e40a887189988b8134d569946a
+Depends: ryoku-cli (>= 1.2.4-8-6), ryoku-shell (>= 1.2.4-8-6), ryoku-palette-bridge (>= 1.2.4-8-6), ryoku-blobs (>= 1.2.4-8-6), ryoku-desktop-hyprland (>= 1.2.4-8-6), quickshell (>= 0.3.2-1+ryoku1), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin
+Filename: pool/main/r/ryoku/ryoku-desktop_1.2.4-8-6_amd64.deb
+Size: 50268852
+MD5sum: 62c0d88e50e074a2c22cfb7095f3b50c
+SHA1: 1200b9832f1880706d09fa9482820d93f997f48c
+SHA256: 0cdbdefbb977cf1d647dc39a866546adf8860d6960c724a74163ea52375c31b0
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Environment (metapackage and system configuration)
+ This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-desktop-hyprland
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: hyprland, ryoku-shell
-Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.2.4-7-1_amd64.deb
-Size: 1446128
-MD5sum: 3487e50eed6dc433baa2d57f4fb26be5
-SHA1: 313ff373eea8f583cfd2b39694aff69b2b51740c
-SHA256: e8e8dc35905d108e79e55cfd59974bb5e2fa25dd991c125d78dfb500cf905c67
+Depends: hyprland, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev
+Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.2.4-8-6_amd64.deb
+Size: 1445928
+MD5sum: d69e2bac0d32fb9f43f12ee4c3f8e578
+SHA1: 75f556633fb147fd958200f617ce934c76181897
+SHA256: fcd9067e6c747ac881d851dc2cc714b139850aa13bff626e3d501ea539dd3e32
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Hyprland compositor integration and configuration
+ This package provides a Ryoku component for Debian-family systems.
+
+Package: ryoku-matugen
+Version: 4.2.0-1ryoku1
+Architecture: amd64
+Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
+Depends: libc6, libgcc-s1
+Filename: pool/main/r/ryoku/ryoku-matugen_4.2.0-1ryoku1_amd64.deb
+Size: 2659852
+MD5sum: 89cdec0139040fd207f1aa0cb4038e0c
+SHA1: 0372f5bcf50346163d252689fb018f05d3d87d11
+SHA256: c93c76aa473c7fd677d9e5022d0951de88b5154efd51453a43c46e8121b72d79
+Section: x11
+Priority: optional
+Description: Matugen Material You color generator for Ryoku Desktop
+ Generates dynamic wallpaper-derived color palettes for Ryoku themes,
+ templates, and ryoku-palette-bridge.
 
 Package: ryoku-palette-bridge
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: ryoku-cli
-Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.2.4-7-1_amd64.deb
-Size: 2125880
-MD5sum: 55848045d929b34bd2c300fa866f8274
-SHA1: 04bc4471f8def0bc02ea088721ce14a6908defc9
-SHA256: 707698ecb0489837cbf6c89bcfc5ddc73445144228c51c35b9f5914b0b4b5206
+Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.2.4-8-6_amd64.deb
+Size: 2125540
+MD5sum: dd470ba77fc61e8a9435fc3d05a18720
+SHA1: f2eb955577d5d89fa7bc266583063a17ab4377f4
+SHA256: 02fe85d0d0298426af1d6414db60e615ee962f73499168964f90b5c26f777d5e
 Section: x11
 Priority: optional
 Description: Ryoku Palette Bridge for dynamic wallpaper-derived color sync
+ This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-shell
-Version: 1.2.4-7-1
+Version: 1.2.4-8-6
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: quickshell, bash
-Filename: pool/main/r/ryoku/ryoku-shell_1.2.4-7-1_amd64.deb
-Size: 21494316
-MD5sum: 2afc2322677f819af3984b939b095217
-SHA1: b7a053c72c75174aeda77d04b97ade1a05828276
-SHA256: b522de412f873cb2c03679289b4cbca6b0e4a23315121ed666f145040fe5237d
+Depends: quickshell (>= 0.3.2-1+ryoku1), bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel
+Filename: pool/main/r/ryoku/ryoku-shell_1.2.4-8-6_amd64.deb
+Size: 28524136
+MD5sum: dd0b186658d108154297eddf09a9e925
+SHA1: 8a5021d5134ab80b37f817620a890b4af59adf16
+SHA256: 9c115817c423efc42fe38c0b48d9eea28e7b2abaf4fa65c66281eea63d0dac62
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Shell IPC and supervision daemon
+ This package provides a Ryoku component for Debian-family systems.
+
+Package: ryoku-starship
+Version: 1.27.0-1ryoku1
+Architecture: amd64
+Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
+Depends: fish
+Filename: pool/main/r/ryoku/ryoku-starship_1.27.0-1ryoku1_amd64.deb
+Size: 3664156
+MD5sum: 70c7bfed03ffbb5e56c9af618db0046b
+SHA1: 647fb3e758ce028757ceed8a67b688a5c967af3a
+SHA256: 400e5985e269ce31685f0dd15aa5d2e8967f7b3719b607eaca89003c3f380889
+Section: x11
+Priority: optional
+Description: Starship prompt for Ryoku Desktop (pre-built musl binary)
+ Cross-shell prompt used as the default shell experience in Ryoku.
+ Automatically initialised for fish via /usr/share/fish/vendor_conf.d.
 

@@ -4,26 +4,26 @@ Hash: SHA512
 Architectures: amd64 all
 Codename: trixie
 Components: main
-Date: Sun, 29 Nov 2026 22:04:31 +0000
+Date: Fri, 04 Dec 2026 05:13:36 +0000
 Label: Ryoku Debian
 Origin: Ryoku
 Suite: trixie
 MD5Sum:
- 9ff608940cfbec18d0fc3f12bd6efbc8             4047 main/binary-amd64/Packages
- 851a17ac8b9a8c8c43b8f4822c124f66             1604 main/binary-amd64/Packages.gz
+ 793010b07fa34f15cf38c5990145ab78             7695 main/binary-amd64/Packages
+ 6a86e5c8c628d46b14b11df56cfa32e0             2796 main/binary-amd64/Packages.gz
 SHA1:
- 012c7be5bdd002050edda316b99bdaaa828da6c8             4047 main/binary-amd64/Packages
- 6865f5bf5c658aa2968db378eee86fd024827b04             1604 main/binary-amd64/Packages.gz
+ 78d149ade80e753b260ac02ab41cb1a49c03082e             7695 main/binary-amd64/Packages
+ 6b47826bb4bec7d98a0c00c2ea454e60c0603bed             2796 main/binary-amd64/Packages.gz
 SHA256:
- 846aac9c0585ad4f038b706d609a53f252ad8c77cb10b3af10fc2e4a8c8b5040             4047 main/binary-amd64/Packages
- ad90504a4344539eabfc38f6d93c96ae9cf4afb70b344da3a46ff582cfcdb0c7             1604 main/binary-amd64/Packages.gz
+ 8b11a39a1f85050c607dad3cff14c4286632fdd6c9cafbf849bec5ef63df6cb5             7695 main/binary-amd64/Packages
+ 43f52293e605d000f91a8bbb879372abfe729c354a8b6b8b980b34875dd790db             2796 main/binary-amd64/Packages.gz
 SHA512:
- 3eb83d2c23244520ea76cfc4737fd4a222c20813cf1436a145ad2e8671f5670fcd272a007973871d1e615d16fcd0d48bed686748d6d29cf59b56e8c2d137715b             4047 main/binary-amd64/Packages
- 3a4d83c651c33ca00d5150c839afa2781aad121b2b70128f1b2b5acb7647a8c8421b2505f8f3ca692fee17f06c15a49b94ab4e21d84f264e200abbf6e84963e9             1604 main/binary-amd64/Packages.gz
+ 8932e5dc6347c3c92d511ea3ad1e9b222a0e497a69edace8dde4e124d83a36ea10f6c830152b55a1907f2ee40d0d08459d143232669db715b34697a1cca20a0d             7695 main/binary-amd64/Packages
+ 4f83dfc5aafaba198e627476c0e6719dd1419024190af8d5f61ac6bf87dd5d409042c9434e068426a0ca4ac0afe99e19939595285612235efdf9bc592c6c2a27             2796 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iIoEARYKADIWIQS1KxZH7dzda4gBaXsTzgkKTuRK2wUCawyhbxQccGFja2FnaW5n
-QHJ5b2t1LmRldgAKCRATzgkKTuRK26lLAP9ktC66DOIy7+ZeMK+F+sSeCW7gwC/1
-W/Zqny7EOLIC/AD/f+1XyjBkn1E3b8GPaoPjxuW0ZbaYhcxWXhnfu2dZtwk=
-=yRLE
+iHUEARYKAB0WIQS1KxZH7dzda4gBaXsTzgkKTuRK2wUCaxJMHwAKCRATzgkKTuRK
+22tzAQCwyuhBi9MgBr8IZA1Mq8rvol3G3YZ9hxT+VgtbhM+z9gEA8RUSnpXqTk58
+pEUCiEB0JJ1DLkiHj1HRMeozHFzy9QE=
+=PJn9
 -----END PGP SIGNATURE-----
