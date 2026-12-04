@@ -1449,8 +1449,8 @@ Rectangle {
             // while loaded, so one left alone longer reloads fresh.
             property var cache: ({})
             property var hiddenAt: ({})
-            readonly property int keepMs: 20000
-            readonly property int keepMax: 5
+            readonly property int keepMs: 300000
+            readonly property int keepMax: 12
             function swap() {
                 var src = "" + pageHost.src;
                 var l = pageHost.cache[src];

@@ -46,7 +46,11 @@ fallback() {
 		else echo ""; fi ;;
 	terminal) echo "kitty" ;;
 	editor)   echo "kitty -e nvim" ;;
-	files)    echo "nautilus" ;;
+	files)
+		for fm in nautilus thunar nemo dolphin pcmanfm caja; do
+			if command -v "$fm" >/dev/null 2>&1; then echo "$fm"; return; fi
+		done
+		echo "xdg-open $HOME" ;;
 	*)        echo "" ;;
 	esac
 }

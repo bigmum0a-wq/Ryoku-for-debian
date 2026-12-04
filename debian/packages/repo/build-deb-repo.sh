@@ -73,6 +73,18 @@ EOF
   log "Created: $(basename "$deb_file")"
 }
 
+# Quickshell 0.3.0 has a confirmed IPC-handler destruction crash. Ship the
+# upstream 0.3.2 release, compiled against this Debian builder's Qt ABI, so
+# every Ryoku install receives the fixed implementation instead of whatever
+# version happens to be in the host distribution repository.
+log "Building pinned Quickshell 0.3.2 with the IPC lifecycle fix"
+RYOKU_QUICKSHELL_WORK_DIR="$WORK_DIR/quickshell" \
+RYOKU_QUICKSHELL_POOL_DIR="$POOL_DIR" \
+RYOKU_DEB_ARCH="$ARCH" \
+  bash "$SCRIPT_DIR/build-quickshell-deb.sh"
+QUICKSHELL_PKGVER=$(dpkg-deb --field "$POOL_DIR"/quickshell_*.deb Version)
+[ -n "$QUICKSHELL_PKGVER" ] || die "the fixed Quickshell package version could not be read"
+
 # 1. ryoku-archive-keyring
 log "Building ryoku-archive-keyring"
 KEYRING_DIR="$WORK_DIR/keyring"
@@ -184,7 +196,7 @@ if pkg-config --exists gtk+-3.0 2>/dev/null; then
   install -Dm644 "$REPO_ROOT/ryoku/rashin/app/logo.svg" "$SHELL_DIR/usr/share/icons/hicolor/scalable/apps/rashin-app.svg"
 fi
 
-package_deb "ryoku-shell" "$ARCH" "quickshell, bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel" \
+package_deb "ryoku-shell" "$ARCH" "quickshell (>= $QUICKSHELL_PKGVER), bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel" \
   "Ryoku Desktop Shell IPC and supervision daemon" "$SHELL_DIR"
 
 # 4. ryoku-palette-bridge
@@ -233,7 +245,7 @@ fi
 exit 0
 EOF
 chmod 755 "$BLOBS_DIR/DEBIAN/postinst"
-package_deb "ryoku-blobs" "$ARCH" "quickshell, libc6 (>= 2.34), qml6-module-qtquick3d" \
+package_deb "ryoku-blobs" "$ARCH" "quickshell (>= $QUICKSHELL_PKGVER), libc6 (>= 2.34), qml6-module-qtquick3d" \
   "Ryoku Blobs and Spatial3D QML components" "$BLOBS_DIR"
 
 # 6. ryoku-desktop-hyprland
@@ -491,6 +503,11 @@ if [ -x /usr/bin/ryoku-polkit-reload ]; then
   /usr/bin/ryoku-polkit-reload >/dev/null 2>&1 || true
 fi
 
+# Enable PAM fingerprint authentication by default when libpam-fprintd is present
+if command -v pam-auth-update >/dev/null 2>&1; then
+  pam-auth-update --package --enable fprintd >/dev/null 2>&1 || true
+fi
+
 # Enable system and global user systemd units for all accounts (present & future)
 if [ -x /usr/bin/ryoku-host ] && [ -d /run/systemd/system ]; then
   RYOKU_HOST_INIT=systemd /usr/bin/ryoku-host svc reconcile --system >/dev/null 2>&1 || true
@@ -521,7 +538,7 @@ chmod 755 "$DESKTOP_DIR/DEBIAN/postinst"
 
 find "$DESKTOP_DIR/usr/share/ryoku" \( -name "README.md" -o -name "__pycache__" -o -name "*.pyc" \) -exec rm -rf {} + 2>/dev/null || true
 package_deb "ryoku-desktop" "$ARCH" \
-  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin" \
+  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), quickshell (>= $QUICKSHELL_PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin" \
   "Ryoku Desktop Environment (metapackage and system configuration)" "$DESKTOP_DIR"
 
 # 8. Index packages into repository

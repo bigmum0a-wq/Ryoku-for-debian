@@ -78,7 +78,7 @@ Item {
         id: hover
         onHoveredChanged: root.hoverChanged(root.day.key, hovered)
     }
-    TapHandler { onTapped: { root.forceActiveFocus(); root.activated(root.day.key); } }
+    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: { root.forceActiveFocus(); root.activated(root.day.key); } }
     Keys.onReturnPressed: root.activated(root.day.key)
     Keys.onSpacePressed: root.activated(root.day.key)
 }

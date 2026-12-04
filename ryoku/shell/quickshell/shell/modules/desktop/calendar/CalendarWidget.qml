@@ -157,7 +157,7 @@ Item {
                         font.weight: Font.Medium
                     }
                     HoverHandler { id: navHover }
-                    TapHandler { onTapped: root.shift(modelData.delta) }
+                    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: root.shift(modelData.delta) }
                     Keys.onReturnPressed: root.shift(modelData.delta)
                     Keys.onSpacePressed: root.shift(modelData.delta)
                 }

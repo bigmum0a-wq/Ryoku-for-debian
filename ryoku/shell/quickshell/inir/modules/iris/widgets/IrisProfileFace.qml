@@ -38,14 +38,24 @@ IrisWidgetFace {
             face: root
             glyph: "settings"
             name: Translation.tr("Settings")
-            onActivated: GlobalStates.openSettings()
+            onActivated: {
+                if (root.widget.ryokuHosted)
+                    Quickshell.execDetached(["ryoku-shell", "settings"]);
+                else
+                    GlobalStates.openSettings();
+            }
         }
         FaceAction {
             face: root
             glyph: "power_settings_new"
             name: Translation.tr("Session")
             danger: true
-            onActivated: GlobalStates.sessionOpen = true
+            onActivated: {
+                if (root.widget.ryokuHosted)
+                    Quickshell.execDetached(["qs", "-c", "shell", "ipc", "call", "shell", "sessionConfirm", root.widget.outputName || "", "logout"]);
+                else
+                    GlobalStates.sessionOpen = true;
+            }
         }
     }
 

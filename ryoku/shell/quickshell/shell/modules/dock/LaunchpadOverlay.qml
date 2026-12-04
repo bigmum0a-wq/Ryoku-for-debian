@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Ryoku.Ui.Singletons
 import shell.services
 
 // Fullscreen macOS Launchpad-inspired application launcher.
@@ -206,12 +207,12 @@ PanelWindow {
 
     function launchApp(app) {
         if (!app) return;
-        if (app.entry && typeof app.entry.execute === "function") {
-            app.entry.execute();
+        if (app.entry) {
+            AppLaunch.run(app.entry, null);
         } else if (app.desktopPath) {
-            Quickshell.execDetached(["sh", "-c", 'gio launch "$1" >/dev/null 2>&1 || gtk-launch "$2" >/dev/null 2>&1 &', "sh", app.desktopPath, app.id]);
+            Spawn.runApp(["gio", "launch", String(app.desktopPath)], { label: String(app.id || "app") });
         } else if (app.id) {
-            Quickshell.execDetached(["gtk-launch", app.id]);
+            Spawn.runApp(["gtk-launch", String(app.id)], { label: String(app.id) });
         }
         pad.close();
     }

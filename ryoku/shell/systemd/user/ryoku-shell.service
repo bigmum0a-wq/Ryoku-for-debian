@@ -46,12 +46,12 @@ ExecStartPost=-/usr/bin/ryoku-power-cutover qylock-guards-stop
 # the shell is already running, regardless of which session started us.
 ExecStartPost=-/usr/bin/ryoku-hub voxtype ensure
 TimeoutStartSec=0
-TimeoutStopSec=0
+TimeoutStopSec=10s
 Restart=always
 RestartSec=2
-# Kill only the daemon on stop, not its cgroup: it reaps its own surfaces, and
-# apps the user launched from the shell must survive a shell reload.
-KillMode=control-group
+# Send SIGTERM to the daemon first, then SIGKILL to any stragglers after 10s
+# so logout/shutdown never hangs indefinitely.
+KillMode=mixed
 OOMPolicy=continue
 ManagedOOMPreference=avoid
 Slice=ryoku-session.slice

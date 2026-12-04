@@ -93,7 +93,14 @@ jobs:
             libwayland-bin wayland-protocols libwayland-dev \
             libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-quick3d-dev qt6-shadertools-dev \
-            qt6-multimedia-dev libvulkan-dev
+            qt6-declarative-private-dev qt6-wayland-dev qt6-wayland-private-dev qt6-multimedia-dev \
+            libcli11-dev libglib2.0-dev libjemalloc-dev libdrm-dev libgbm-dev \
+            libegl-dev libgl-dev libpam0g-dev libpipewire-0.3-dev \
+            libpolkit-agent-1-dev libpolkit-gobject-1-dev libupower-glib-dev \
+            libvulkan-dev libunwind-dev spirv-tools \
+            libxcb1-dev libxcb-ewmh-dev libxcb-icccm4-dev libxcb-keysyms1-dev \
+            libxcb-randr0-dev libxcb-render-util0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxcb-xkb-dev libxcb-image0-dev libxcb-cursor-dev
 
       - name: Build unsigned repository staging artifact
         env:
@@ -221,12 +228,20 @@ jobs:
           cp "$POOL"/*.deb "$DIST/"
           cp "$POOL/SHA256SUMS" "$POOL/SHA256SUMS.asc" "$DIST/"
           cp "$APT/ryoku-debian-release.pub.asc" "$APT/ryoku-archive-keyring.gpg" "$DIST/"
+          QUICKSHELL_PACKAGE="$(find "$POOL" -maxdepth 1 -type f -name 'quickshell_*.deb' -print -quit)"
+          [[ -n "$QUICKSHELL_PACKAGE" ]] || {
+            echo "The fixed Quickshell package is missing from the repository pool." >&2
+            exit 1
+          }
+          QUICKSHELL_PKGVER="$(dpkg-deb --field "$QUICKSHELL_PACKAGE" Version)"
+          dpkg --validate-version "$QUICKSHELL_PKGVER"
           sed -e "s/@RYOKU_RELEASE_VERSION@/$PKGVER/g" \
               -e "s/@RYOKU_RELEASE_TAG@/$TAG/g" \
+              -e "s/@RYOKU_QUICKSHELL_VERSION@/$QUICKSHELL_PKGVER/g" \
               stage/install-online.sh > "$DIST/install-online.sh"
           sign --armor --detach-sign --output "$DIST/install-online.sh.asc" "$DIST/install-online.sh"
 
-          (cd "$DIST"; sha256sum -- ryoku-*.deb > "ryoku-packages-${PKGVER}.sha256")
+          (cd "$DIST"; sha256sum -- *.deb > "ryoku-packages-${PKGVER}.sha256")
           sign --armor --detach-sign \
             --output "$DIST/ryoku-packages-${PKGVER}.sha256.asc" \
             "$DIST/ryoku-packages-${PKGVER}.sha256"

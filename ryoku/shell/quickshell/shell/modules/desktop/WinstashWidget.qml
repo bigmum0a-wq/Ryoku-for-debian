@@ -73,7 +73,7 @@ Item {
     }
 
     Timer {
-        interval: 450
+        interval: 2000
         running: root.active
         repeat: true
         onTriggered: root.refresh()

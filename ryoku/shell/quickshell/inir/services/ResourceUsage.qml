@@ -534,11 +534,7 @@ Singleton {
 
     Process {
         id: findCpuMaxFreqProc
-        environment: ({
-                LANG: "C",
-                LC_ALL: "C"
-            })
-        command: ["/usr/bin/bash", "-c", "/usr/bin/lscpu | /usr/bin/grep 'CPU max MHz' | /usr/bin/awk '{print $4}'"]
+        command: ["/usr/bin/env", "LANG=C", "LC_ALL=C", "/usr/bin/bash", "-c", "/usr/bin/lscpu | /usr/bin/grep 'CPU max MHz' | /usr/bin/awk '{print $4}'"]
         running: false
         stdout: StdioCollector {
             id: outputCollector

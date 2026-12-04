@@ -78,6 +78,7 @@ Row {
         TapHandler {
             id: tap
             enabled: move.live
+            gesturePolicy: TapHandler.WithinBounds
             onTapped: move.activated()
         }
     }

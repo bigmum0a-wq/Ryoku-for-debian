@@ -943,7 +943,7 @@ run_daemon() {
     fi
   }
   trap cleanup_daemon EXIT
-  trap 'exit 0' TERM INT HUP
+  trap 'trap - EXIT; cleanup_daemon; _exit_code=0; kill -9 $$ 2>/dev/null || true' TERM INT HUP
 
   rm -f "$EVENT_FIFO" "$OWNER_MONITOR_STATE"
   mkfifo -m 600 "$EVENT_FIFO"

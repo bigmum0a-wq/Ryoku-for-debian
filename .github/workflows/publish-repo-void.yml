@@ -28,6 +28,7 @@ concurrency:
 jobs:
   build:
     name: Build and sign the XBPS repository
+    if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     outputs:

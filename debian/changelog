@@ -1,3 +1,10 @@
+ryoku (1.2.4-8-6) trixie; urgency=high
+
+  * Package Quickshell 0.3.2 built against the Debian Qt ABI to fix the upstream IPC handler destruction crash.
+  * Include the Quickshell package in signed release manifests and install it with the Ryoku packages.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Thu, 03 Dec 2026 09:10:00 +0000
+
 ryoku (1.2.4-8-5) trixie; urgency=high
 
   * Defer Launchpad icon indexing until first use, decode icons asynchronously, and add a close control.

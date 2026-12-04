@@ -10,6 +10,11 @@ if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)+$ ]]; then
   echo "Set RYOKU_VER to a release version such as 1.2.4-8-2." >&2
   exit 2
 fi
+QUICKSHELL_VER="${RYOKU_QUICKSHELL_VERSION:-@RYOKU_QUICKSHELL_VERSION@}"
+if [[ ! "$QUICKSHELL_VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.+:~_-]+$ ]]; then
+  echo "The fixed Quickshell package version is missing or invalid." >&2
+  exit 2
+fi
 TAG="${RYOKU_RELEASE_TAG:-@RYOKU_RELEASE_TAG@}"
 if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)*$ ]]; then
   echo "The release tag is missing or invalid." >&2
@@ -98,8 +103,9 @@ fi
 declare -a PACKAGES=()
 declare -A SEEN=()
 HAS_KEYRING=0
+HAS_QUICKSHELL=0
 while IFS= read -r line || [[ -n "$line" ]]; do
-  if [[ ! "$line" =~ ^([0-9a-f]{64})\ \ (ryoku-[A-Za-z0-9][A-Za-z0-9.+_-]*_[A-Za-z0-9][A-Za-z0-9.+:~_-]*_(all|amd64|arm64)\.deb)$ ]]; then
+  if [[ ! "$line" =~ ^([0-9a-f]{64})\ \ ((ryoku-[A-Za-z0-9][A-Za-z0-9.+_-]*|quickshell)_[A-Za-z0-9][A-Za-z0-9.+:~_-]*_(all|amd64|arm64)\.deb)$ ]]; then
     echo "The signed package list contains an invalid entry." >&2
     exit 1
   fi
@@ -112,18 +118,22 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   download_asset "$asset"
   PACKAGES+=("$WORK_DIR/$asset")
   [[ "$asset" == ryoku-archive-keyring_* ]] && HAS_KEYRING=1
+  [[ "$asset" == quickshell_* ]] && HAS_QUICKSHELL=1
 done < "$WORK_DIR/$MANIFEST"
 
-if ((${#PACKAGES[@]} == 0)) || ((HAS_KEYRING == 0)); then
-  echo "The signed package list is empty or does not contain ryoku-archive-keyring." >&2
+if ((${#PACKAGES[@]} == 0)) || ((HAS_KEYRING == 0)) || ((HAS_QUICKSHELL == 0)); then
+  echo "The signed package list is incomplete or does not contain the keyring and fixed Quickshell packages." >&2
   exit 1
 fi
 
 for package in "${PACKAGES[@]}"; do
+  package_name=$(dpkg-deb -f "$package" Package)
   package_version=$(dpkg-deb -f "$package" Version)
-  if [[ "$package_version" != "$VER" ]]; then
+  expected_version="$VER"
+  [[ "$package_name" != quickshell ]] || expected_version="$QUICKSHELL_VER"
+  if [[ "$package_version" != "$expected_version" ]]; then
     printf 'Package version mismatch in %s: expected %s, found %s.\n' \
-      "$(basename "$package")" "$VER" "$package_version" >&2
+      "$(basename "$package")" "$expected_version" "$package_version" >&2
     exit 1
   fi
 done
