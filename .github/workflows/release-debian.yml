@@ -89,15 +89,16 @@ jobs:
         run: |
           apt-get update
           apt-get install -y \
-            dpkg-dev apt-utils gnupg build-essential cmake ninja-build pkg-config \
+            dpkg-dev apt-utils debhelper-compat meson gnupg build-essential cmake ninja-build pkg-config \
             libwayland-bin wayland-protocols libwayland-dev \
-            libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
+            libavformat-dev libavcodec-dev libavutil-dev libavfilter-dev libswscale-dev \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-quick3d-dev qt6-shadertools-dev \
             qt6-declarative-private-dev qt6-wayland-dev qt6-wayland-private-dev qt6-multimedia-dev \
             libcli11-dev libglib2.0-dev libjemalloc-dev libdrm-dev libgbm-dev \
             libegl-dev libgl-dev libpam0g-dev libpipewire-0.3-dev \
             libpolkit-agent-1-dev libpolkit-gobject-1-dev libupower-glib-dev \
-            libvulkan-dev libunwind-dev spirv-tools \
+            libvulkan-dev libunwind-dev libxcomposite-dev libxrandr-dev \
+            libxfixes-dev libxdamage-dev libpulse-dev libva-dev libdbus-1-dev spirv-tools \
             libxcb1-dev libxcb-ewmh-dev libxcb-icccm4-dev libxcb-keysyms1-dev \
             libxcb-randr0-dev libxcb-render-util0-dev libxcb-shape0-dev \
             libxcb-xfixes0-dev libxcb-xkb-dev libxcb-image0-dev libxcb-cursor-dev

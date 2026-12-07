@@ -1,3 +1,11 @@
+ryoku (1.0.1-1-2) trixie; urgency=high
+
+  * Suspend spatial wallpaper rendering while a new wallpaper is decoding and revealing.
+  * Disable unused Qt Quick 3D pointer picking in the visual-only spatial backdrop.
+  * Record the observed spatial-switch crash and Debian release workflow failure.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 07 Dec 2026 23:05:15 +0000
+
 ryoku (1.0.1-1-1) trixie; urgency=high
 
   * Keep Voxtype out of Parrot's default package set and remove session-start initialization/model download.

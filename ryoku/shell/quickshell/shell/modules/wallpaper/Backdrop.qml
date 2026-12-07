@@ -98,6 +98,10 @@ Item {
     // load target for the incoming image.
     property bool aFront: true
     property bool rendered: false
+    // Keep depth-rendered Stage scenes flat while a new wallpaper is being
+    // decoded and revealed. The incoming frame can change its geometry and
+    // depth texture while Qt Quick 3D is still handling pointer events.
+    property bool wallpaperSwitching: true
     // Capture/FBO nodes exist only for the short reveal. At rest the committed
     // WallpaperFramedPlane paints directly, avoiding a full-output texture.
     property bool transitioning: false
@@ -206,6 +210,7 @@ Item {
     }
 
     onUrlChanged: {
+        view.wallpaperSwitching = true;
         view.rendered = false;
         view.stillRetries = 0;
         stillRetry.stop();
@@ -346,6 +351,7 @@ Item {
         view.aFront = !view.aFront;
         reveal.progress = 0;
         view.transitioning = false;
+        view.wallpaperSwitching = false;
         // Drop the outgoing image and both capture providers. The committed
         // frame now paints directly, so neither a stale decode nor a
         // full-output ShaderEffectSource texture survives the transition.
@@ -357,7 +363,11 @@ Item {
 
     function commitInstant() {
         revealAnim.stop(); // an explicit stop emits no `finished`, so commit runs once
+        // A second wallpaper may arrive before the current reveal completes.
+        // Commit its current frame but leave Stage suppressed for the next one.
+        const switching = view.wallpaperSwitching;
         view.commit();
+        view.wallpaperSwitching = switching;
     }
 
     function publishGeometry(img) {

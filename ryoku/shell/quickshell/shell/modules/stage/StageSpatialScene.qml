@@ -68,6 +68,10 @@ Item {
         id: view
         anchors.fill: parent
         visible: root.ready
+        // The desktop HoverHandler owns pointer-follow motion. This viewport
+        // only renders a background; allowing Qt Quick 3D to hit-test its mesh
+        // on every hover is unnecessary and can race geometry replacement.
+        enabled: false
         camera: sceneCamera
         // The mesh covers the viewport, so MSAA has no silhouette to improve.
         // Inline avoids a full-output intermediate texture and its extra pass.
@@ -87,6 +91,7 @@ Item {
         }
 
         Model {
+            pickable: false
             position: Qt.vector3d(0, 0, -depthGeometry.backgroundDistance)
             source: "#Rectangle"
             scale: Qt.vector3d(
@@ -106,6 +111,7 @@ Item {
         }
 
         Model {
+            pickable: false
             geometry: DepthMeshGeometry {
                 id: depthGeometry
                 depthPath: root.depthPath

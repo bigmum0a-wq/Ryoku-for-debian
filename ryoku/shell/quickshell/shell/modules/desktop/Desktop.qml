@@ -804,7 +804,10 @@ Scope {
             screen: root.screen
             wallpaperPath: root.wallpaperPath
             wallpaperFit: root.wallpaperFit
-            spatialEnabled: root.stageSpatial
+            // StageSpatialScene is visual-only. Unload it for the whole image
+            // decode/reveal window, then let it return only if the new wallpaper
+            // has a usable spatial depth map. Live wallpapers remain Stage-off.
+            spatialEnabled: root.stageSpatial && !backdrop.wallpaperSwitching
             layered: root.deckFrostLayered && root.deckFrostGlassPossible
             visible: root.stageOn
         }
