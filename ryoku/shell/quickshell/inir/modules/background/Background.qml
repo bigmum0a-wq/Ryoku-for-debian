@@ -160,7 +160,7 @@ Scope {
             const builtinDefaults = ({
                 weather: false, clock: true, customImage: false,
                 imageConverter: false, mediaControls: false,
-                visualizer: false, systemMonitor: false, battery: false,
+                visualizer: false, systemMonitor: true, battery: false,
                 notes: false, calendarUpcoming: false, monthCalendar: false,
                 todo: false, timers: false, dayProgress: false, uptime: false, shape: false, dateBadge: false, editorial: false,
                 newsTicker: false, japaneseTypography: false,
@@ -412,7 +412,7 @@ Scope {
             { key: "imageConverter",     defaultOn: false, icon: "transform" },
             { key: "mediaControls",      defaultOn: false, icon: "album" },
             { key: "visualizer",         defaultOn: false, icon: "graphic_eq" },
-            { key: "systemMonitor",      defaultOn: false, icon: "monitor_heart" },
+            { key: "systemMonitor",      defaultOn: true,  icon: "monitor_heart" },
             { key: "battery",            defaultOn: false, icon: "battery_full" },
             { key: "notes",              defaultOn: false, icon: "sticky_note_2" },
             { key: "calendarUpcoming",   defaultOn: false, icon: "event" },
@@ -1466,7 +1466,7 @@ Scope {
                 }
 
                 FadeLoader {
-                    shown: bgRoot._widgetEnabled("systemMonitor", false)
+                    shown: bgRoot._widgetEnabled("systemMonitor", true)
                     z: item?.desktopStackZ ?? 0
                     containmentMask: GlobalStates.widgetEditMode ? _hitMask5 : null
                     WidgetInputMask { id: _hitMask5; loader: parent }

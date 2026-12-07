@@ -44,8 +44,17 @@ fallback() {
 		elif command -v zen >/dev/null 2>&1; then echo "zen"
 		elif command -v zen-browser >/dev/null 2>&1; then echo "zen-browser"
 		else echo ""; fi ;;
-	terminal) echo "kitty" ;;
-	editor)   echo "kitty -e nvim" ;;
+	terminal)
+		for term in kitty foot ghostty wezterm alacritty x-terminal-emulator xterm; do
+			if command -v "$term" >/dev/null 2>&1; then echo "$term"; return; fi
+		done
+		echo "" ;;
+	editor)
+		if command -v kitty >/dev/null 2>&1; then echo "kitty -e nvim"
+		elif command -v foot >/dev/null 2>&1; then echo "foot -e nvim"
+		elif command -v x-terminal-emulator >/dev/null 2>&1; then echo "x-terminal-emulator -e nvim"
+		elif command -v xterm >/dev/null 2>&1; then echo "xterm -e nvim"
+		else echo ""; fi ;;
 	files)
 		for fm in nautilus thunar nemo dolphin pcmanfm caja; do
 			if command -v "$fm" >/dev/null 2>&1; then echo "$fm"; return; fi
@@ -80,8 +89,12 @@ if (( stored )); then
 	read -r -a command_argv <<<"$cmd"
 	command_bin="${command_argv[0]:-}"
 	if [ -z "$command_bin" ] || ! command -v "$command_bin" >/dev/null 2>&1; then
-		notify-send "Ryoku" "The app set for \"$role\" is unavailable. Pick another in Settings > Default Apps." 2>/dev/null || true
-		exit 1
+		cmd="$(fallback "$role")"
+		stored=0
+		if [ -z "$cmd" ]; then
+			notify-send "Ryoku" "The app set for \"$role\" is unavailable. Pick another in Settings > Default Apps." 2>/dev/null || true
+			exit 1
+		fi
 	fi
 fi
 

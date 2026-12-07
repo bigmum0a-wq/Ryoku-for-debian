@@ -34,6 +34,8 @@ Item {
     // this machine can render. Injected into the font rows' options so the shared
     // "pick" control shows the searchable font list.
     property var fontList: []
+    property bool fontInstalling: false
+    property string fontInstallError: ""
     // the live system time zone, injected into the timezone row and refreshed
     // after an apply.
     property string currentTimezone: ""
@@ -63,6 +65,32 @@ Item {
             onStreamFinished: {
                 var t = ("" + fontsOut.text).trim();
                 pg.fontList = t.length > 0 ? t.split("\n").filter(function (x) { return x.length > 0; }) : [];
+            }
+        }
+    }
+
+    FileDialogHost {
+        id: fontPicker
+        title: I18n.tr("Install a font for this account")
+        nameFilters: [I18n.tr("Font files") + " (*.ttf *.otf *.ttc *.otc)", I18n.tr("All files") + " (*)"]
+        onAccepted: {
+            var path = decodeURIComponent(("" + fontPicker.selectedFile).replace(/^file:\/\//, ""));
+            pg.fontInstallError = "";
+            fontInstallProc.command = ["ryoku-hub", "desktop", "font", "install", path];
+            fontInstallProc.running = true;
+            pg.fontInstalling = true;
+        }
+    }
+    Process {
+        id: fontInstallProc
+        stderr: StdioCollector { id: fontInstallErrorOut }
+        onExited: function(code) {
+            pg.fontInstalling = false;
+            if (code === 0) {
+                fonts.running = false;
+                fonts.running = true;
+            } else {
+                pg.fontInstallError = fontInstallErrorOut.text.trim() || I18n.tr("Could not install this font.");
             }
         }
     }
@@ -136,6 +164,27 @@ Item {
             onPickRequested: {
                 iconPickerLayer.visible = true;
                 iconPicker.open();
+            }
+        }
+
+        SettingCard {
+            width: sp.cardWidth
+            visible: sp.tab === "Region & fonts"
+            title: I18n.tr("INSTALL A FONT")
+            summary: I18n.tr("For this account only")
+            SettingRow {
+                width: parent.width
+                label: I18n.tr("Font file")
+                desc: pg.fontInstallError !== "" ? pg.fontInstallError
+                    : I18n.tr("Choose a .ttf, .otf, .ttc, or .otc file to add it to the font list.")
+                controlWidth: 172
+                Btn {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: pg.fontInstalling ? I18n.tr("INSTALLING…") : I18n.tr("CHOOSE FILE")
+                    enabled: !pg.fontInstalling
+                    onAct: fontPicker.open()
+                }
             }
         }
 

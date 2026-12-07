@@ -47,7 +47,7 @@ Item {
         { key: "mediaControls", icon: "album", label: "Media", defaultOn: false },
         { key: "japaneseTypography", icon: "translate", label: "Japanese Typography", defaultOn: false },
         { key: "visualizer", icon: "graphic_eq", label: "Visualizer", defaultOn: false },
-        { key: "systemMonitor", icon: "monitor_heart", label: "System Monitor", defaultOn: false },
+        { key: "systemMonitor", icon: "monitor_heart", label: "System Monitor", defaultOn: true },
         { key: "battery", icon: "battery_full", label: "Battery", defaultOn: false },
         { key: "notes", icon: "sticky_note_2", label: "Notes", defaultOn: false },
         { key: "calendarUpcoming", icon: "event", label: "Upcoming Events", defaultOn: false },

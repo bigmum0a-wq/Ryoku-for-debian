@@ -5,6 +5,9 @@ hl.env("HYPRCURSOR_SIZE",   "24")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE",    "wayland")
+-- KService (used by Dolphin's Open With chooser) resolves its app menu as
+-- $XDG_MENU_PREFIX-applications.menu. Reuse the installed Plasma menu on Ryoku.
+hl.env("XDG_MENU_PREFIX",      "plasma-")
 hl.env("NO_AT_BRIDGE",        "1")
 
 -- Master session key: gates every Ryoku systemd user unit so nothing can start

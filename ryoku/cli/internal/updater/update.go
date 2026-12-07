@@ -675,23 +675,24 @@ func aptTargetRelease() string {
 }
 
 func aptTargetReleaseAvailable(target string) bool {
-	cmd := exec.Command("apt-cache", "policy", "base-files")
+	// apt-cache policy does not consistently print a `release ... n=<codename>`
+	// line for every repository. Parrot's Packages entries, for example, show
+	// `echo/main` while the signed Release metadata exposes CODENAME=echo and
+	// SUITE=parrot. Read APT's index-target metadata directly so a renamed suite
+	// can still be matched to the host codename. Only accept indexes APT marks
+	// trusted; an unsigned or rejected source must not authorize a full upgrade.
+	cmd := exec.Command("apt-get", "indextargets", "--format", "$(CODENAME)|$(TRUSTED)")
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	output, err := cmd.Output()
 	if err != nil {
 		return false
 	}
 	for _, line := range strings.Split(string(output), "\n") {
-		_, metadata, ok := strings.Cut(line, "release ")
-		if !ok {
+		codename, trusted, ok := strings.Cut(strings.TrimSpace(line), "|")
+		if !ok || strings.TrimSpace(codename) != target || strings.TrimSpace(trusted) != "yes" {
 			continue
 		}
-		for _, field := range strings.Split(metadata, ",") {
-			key, value, ok := strings.Cut(strings.TrimSpace(field), "=")
-			if ok && key == "n" && value == target {
-				return true
-			}
-		}
+		return true
 	}
 	return false
 }

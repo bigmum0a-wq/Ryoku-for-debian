@@ -6,7 +6,7 @@ umask 0022
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
 
-OUT_DIR=${RYOKU_DEB_OUT:-$SCRIPT_DIR/out}
+PUBLISH_OUT_DIR=${RYOKU_DEB_OUT:-$SCRIPT_DIR/out}
 SOURCE_PKGVER=$(sed -n '1s/^ryoku (\([^)]*\)).*/\1/p' "$REPO_ROOT/debian/changelog")
 PKGVER=${RYOKU_PKGVER:-$SOURCE_PKGVER}
 [ -n "$PKGVER" ] || { printf 'build-deb-repo: error: could not read package version from debian/changelog\n' >&2; exit 1; }
@@ -30,18 +30,118 @@ export GOFLAGS="${GOFLAGS:+${GOFLAGS} }-buildvcs=false"
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build-deb-repo: error: %s\n' "$*" >&2; exit 1; }
 
-for tool in dpkg-deb dpkg-scanpackages gzip go gpg; do
+for tool in dpkg-deb dpkg-scanpackages gzip go gpg curl sha256sum; do
   command -v "$tool" >/dev/null || die "missing required build tool: $tool"
 done
 
+mkdir -p "$(dirname "$PUBLISH_OUT_DIR")"
+OUT_DIR=$(mktemp -d "${PUBLISH_OUT_DIR}.staging.XXXXXX")
+BACKUP_OUT_DIR=""
 POOL_DIR="$OUT_DIR/pool/main/r/ryoku"
 DISTS_DIR="$OUT_DIR/dists/$SUITE/main/binary-$ARCH"
 WORK_DIR=$(mktemp -d)
-trap 'rm -rf "$WORK_DIR"' EXIT
+cleanup() {
+  [ -z "$WORK_DIR" ] || rm -rf "$WORK_DIR"
+  [ -z "$OUT_DIR" ] || rm -rf "$OUT_DIR"
+  if [ -n "$BACKUP_OUT_DIR" ] && [ -d "$BACKUP_OUT_DIR" ] && [ ! -e "$PUBLISH_OUT_DIR" ]; then
+    mv "$BACKUP_OUT_DIR" "$PUBLISH_OUT_DIR" || true
+  fi
+}
+trap cleanup EXIT
 
-log "Output dir -> $OUT_DIR"
-rm -rf "$OUT_DIR"
+log "Output dir -> $PUBLISH_OUT_DIR (staged until the build completes)"
 mkdir -p "$POOL_DIR" "$DISTS_DIR" "$WORK_DIR/build"
+
+# Debian stable's v4l2loopback 0.15.0 does not build against the newer Parrot
+# 7.x kernels (its V4L2 handle and timer APIs are stale). Debian's 0.15.4
+# package carries upstream's kernel compatibility fixes. Import the Debian
+# package into Ryoku's signed APT pool so a phone setup upgrades the broken
+# stable package without adding a foreign distribution source.
+V4L2LOOPBACK_VERSION=0.15.4-2
+V4L2LOOPBACK_DEB="v4l2loopback-dkms_${V4L2LOOPBACK_VERSION}_all.deb"
+V4L2LOOPBACK_SHA256=4505033d032882133951a4ee56c780200477f38e8f0800a51358e96a3ef01da2
+V4L2LOOPBACK_URL="https://deb.debian.org/debian/pool/main/v/v4l2loopback/$V4L2LOOPBACK_DEB"
+curl -fL --retry 3 --retry-delay 2 "$V4L2LOOPBACK_URL" -o "$POOL_DIR/$V4L2LOOPBACK_DEB" \
+  || die "could not fetch Debian's v4l2loopback-dkms $V4L2LOOPBACK_VERSION"
+printf '%s  %s\n' "$V4L2LOOPBACK_SHA256" "$POOL_DIR/$V4L2LOOPBACK_DEB" | sha256sum -c - >/dev/null \
+  || die "Debian v4l2loopback-dkms checksum mismatch"
+log "Imported Debian v4l2loopback-dkms $V4L2LOOPBACK_VERSION (checksum verified)"
+
+# Debian Trixie does not provide the GPU Screen Recorder CLI required by
+# Ryoku's Recording page. Rebuild Debian's signed Forky source package against
+# the target builder libraries so the published .deb depends on Trixie ABI,
+# not Forky's newer FFmpeg runtime. Source tarball and Debian packaging are
+# pinned independently and the .dsc hash is pinned as well.
+GPU_SR_VERSION="5.13.8-2"
+GPU_SR_DEB_VERSION="5.13.8-2+ryoku2"
+GPU_SR_TMP="$WORK_DIR/gpu-screen-recorder-source"
+GPU_SR_SOURCE_URL="https://deb.debian.org/debian/pool/main/g/gpu-screen-recorder"
+GPU_SR_DSC="$WORK_DIR/gpu-screen-recorder_${GPU_SR_VERSION}.dsc"
+curl -fL --retry 3 --retry-delay 2 "$GPU_SR_SOURCE_URL/gpu-screen-recorder_${GPU_SR_VERSION}.dsc" -o "$GPU_SR_DSC" \
+  || die "could not fetch Debian's gpu-screen-recorder source descriptor"
+printf '%s  %s\n' 'ad887a310d9ee70b6ad14fa7be0b4e3ec2f3dbbaccd1929c2903441c1c6215d7' "$GPU_SR_DSC" | sha256sum -c - >/dev/null \
+  || die "Debian gpu-screen-recorder source descriptor checksum mismatch"
+for source_file in \
+  "gpu-screen-recorder_5.13.8.orig.tar.gz" \
+  "gpu-screen-recorder_${GPU_SR_VERSION}.debian.tar.xz"; do
+  curl -fL --retry 3 --retry-delay 2 "$GPU_SR_SOURCE_URL/$source_file" -o "$WORK_DIR/$source_file" \
+    || die "could not fetch Debian gpu-screen-recorder source file $source_file"
+done
+printf '%s  %s\n' \
+  '62dfdf2eb1d8f700267668efede3f26cbeb424034a2ae740adbca49e064117b7' "$WORK_DIR/gpu-screen-recorder_5.13.8.orig.tar.gz" \
+  'aa0fa6582932edfda3ec67faee69e556026e45dca630e721974b7ae3f7e2c726' "$WORK_DIR/gpu-screen-recorder_${GPU_SR_VERSION}.debian.tar.xz" \
+  | sha256sum -c - >/dev/null || die "Debian gpu-screen-recorder source checksum mismatch"
+dpkg-source -x "$GPU_SR_DSC" "$GPU_SR_TMP" >/dev/null || die "could not unpack Debian gpu-screen-recorder source"
+sed -i "1s/(${GPU_SR_VERSION})/(${GPU_SR_DEB_VERSION})/" "$GPU_SR_TMP/debian/changelog"
+(cd "$GPU_SR_TMP" && dpkg-buildpackage -us -uc -b) \
+  || die "could not rebuild Debian gpu-screen-recorder against this host's Trixie-compatible libraries"
+GPU_SR_COUNT=0
+for binary in "$WORK_DIR"/gpu-screen-recorder*_*.deb; do
+  [ -f "$binary" ] || continue
+  if [[ "${binary##*/}" == gpu-screen-recorder-service_* ]]; then
+    # Debian enables this user service through default.target, which makes it
+    # start in every desktop (including KDE). The Ryoku recording UI starts
+    # captures on demand, so retain a session gate but never enable the unit.
+    GPU_SR_PATCH_ROOT="$WORK_DIR/gpu-screen-recorder-service-patched"
+    GPU_SR_UNPACKED="$GPU_SR_PATCH_ROOT/unpacked"
+    GPU_SR_PATCHED="$GPU_SR_PATCH_ROOT/${binary##*/}"
+    mkdir -p "$GPU_SR_PATCH_ROOT"
+    dpkg-deb --raw-extract "$binary" "$GPU_SR_UNPACKED" \
+      || die "could not unpack GPU Screen Recorder service package for the Ryoku session gate"
+    GPU_SR_UNIT="$GPU_SR_UNPACKED/usr/lib/systemd/user/gpu-screen-recorder.service"
+    [ -f "$GPU_SR_UNIT" ] || die "GPU Screen Recorder user unit is missing"
+    sed -i '/^\[Unit\]$/a ConditionEnvironment=RYOKU_SESSION_KEY\nPartOf=ryoku-session.target\nAfter=graphical-session.target' "$GPU_SR_UNIT"
+    # The Ryoku recording UI starts captures on demand; this upstream service
+    # owns a continuous 60-fps replay buffer and must never auto-start.
+    sed -i '/^\[Install\]$/,$d' "$GPU_SR_UNIT"
+    grep -q '^ConditionEnvironment=RYOKU_SESSION_KEY$' "$GPU_SR_UNIT" \
+      || die "GPU Screen Recorder service is missing its Ryoku session gate"
+    GPU_SR_POSTINST="$GPU_SR_UNPACKED/DEBIAN/postinst"
+    cat >"$GPU_SR_POSTINST" <<'POSTINST'
+#!/bin/sh
+set -e
+case "$1" in
+  configure|upgrade|now|abort-upgrade|abort-remove|abort-deconfigure)
+    if [ -z "$DPKG_ROOT" ] && [ -x /usr/bin/deb-systemd-helper ]; then
+      # Remove the upstream default.target link from installations of Ryoku 1.
+      # This continuous replay buffer is not started by the desktop package.
+      deb-systemd-helper --user disable 'gpu-screen-recorder.service' >/dev/null || true
+    fi
+    ;;
+esac
+exit 0
+POSTINST
+    chmod 755 "$GPU_SR_POSTINST"
+    dpkg-deb --root-owner-group --build "$GPU_SR_UNPACKED" "$GPU_SR_PATCHED" >/dev/null \
+      || die "could not repack GPU Screen Recorder service with the Ryoku session gate"
+    cp "$GPU_SR_PATCHED" "$POOL_DIR/"
+  else
+    cp "$binary" "$POOL_DIR/"
+  fi
+  GPU_SR_COUNT=$((GPU_SR_COUNT + 1))
+done
+[ "$GPU_SR_COUNT" -gt 0 ] || die "Debian gpu-screen-recorder build produced no binary packages"
+log "Rebuilt Debian gpu-screen-recorder source against host libraries ($GPU_SR_COUNT packages)"
 
 # Helper function to package a deb
 package_deb() {
@@ -107,8 +207,51 @@ Suites: trixie
 Components: main
 Signed-By: /usr/share/keyrings/ryoku-archive-keyring.gpg
 EOF
+mkdir -p "$KEYRING_DIR/DEBIAN"
+cat << 'EOF' > "$KEYRING_DIR/DEBIAN/postinst"
+#!/bin/sh
+set -eu
+
+# Before the deb822 source file shipped in 1.2.4-8-11, the install page
+# created ryoku.list. Remove only that exact legacy Ryoku entry so upgrades
+# do not leave APT reading the same repository twice. Preserve custom entries.
+legacy=/etc/apt/sources.list.d/ryoku.list
+if [ -f "$legacy" ] && grep -Eq '^[[:space:]]*deb[[:space:]].*https://bigmum0a-wq.github.io/Ryoku-for-debian/apt([[:space:]]|$)' "$legacy"; then
+  if ! grep -Ev '^[[:space:]]*(#|$|deb[[:space:]].*https://bigmum0a-wq.github.io/Ryoku-for-debian/apt([[:space:]]|$))' "$legacy" | grep -q .; then
+    rm -f "$legacy"
+  fi
+fi
+exit 0
+EOF
+chmod 0755 "$KEYRING_DIR/DEBIAN/postinst"
 package_deb "ryoku-archive-keyring" "all" "gpg" \
   "GnuPG archive key and apt sources list for Ryoku Debian repository" "$KEYRING_DIR"
+
+# Ship the official Validity-RS Debian packages in our signed index so a fresh
+# Ryoku install can resolve them in the same APT transaction as ryoku-desktop.
+# Versions and hashes below were checked against the upstream repository's
+# signed Packages index. Keep the upstream keyring package installed so later
+# daemon updates continue to come from the Validity-RS APT origin.
+log "Adding the verified Validity-RS fingerprint driver"
+VALIDITY_REPO="https://validity-rs.github.io/apt"
+VALIDITY_DAEMON="validity-daemon_0.1.1-1_amd64.deb"
+VALIDITY_KEYRING="validity-rs-archive-keyring_2026.10.25_all.deb"
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  --retry 3 --connect-timeout 15 --max-time 180 \
+  --output "$POOL_DIR/$VALIDITY_DAEMON" \
+  "$VALIDITY_REPO/pool/trixie/main/v/validity-daemon/$VALIDITY_DAEMON"
+printf '%s  %s\n' \
+  'e3f80954d0d2f923879fa7bf1adda1ab1d270bd213a242bbb5d9a2a4f4552a9e' \
+  "$POOL_DIR/$VALIDITY_DAEMON" | sha256sum --check --status \
+  || die "Validity-RS daemon package checksum mismatch"
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  --retry 3 --connect-timeout 15 --max-time 180 \
+  --output "$POOL_DIR/$VALIDITY_KEYRING" \
+  "$VALIDITY_REPO/pool/trixie/main/v/validity-rs-archive-keyring/$VALIDITY_KEYRING"
+printf '%s  %s\n' \
+  'a6d42c9ec54698bd4d617e2fc72ce15c8541af31a69ce2bace92349ceb8ec0c1' \
+  "$POOL_DIR/$VALIDITY_KEYRING" | sha256sum --check --status \
+  || die "Validity-RS keyring package checksum mismatch"
 install -Dm644 "$KEYRING_DIR/usr/share/keyrings/ryoku-archive-keyring.gpg" \
   "$OUT_DIR/ryoku-archive-keyring.gpg"
 
@@ -263,7 +406,7 @@ rm -rf "$HYPR_DIR/usr/share/ryoku/config/hypr/CHANGELOG.md" \
 # plugin from the package-builder host into a generic Debian/Ubuntu package;
 # Ryoku Hub builds the matching plugin on the user's installed compositor.
 package_deb "ryoku-desktop-hyprland" "$ARCH" \
-  "hyprland, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev" \
+  "hyprland, hyprland-dev, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev" \
   "Ryoku Desktop Hyprland compositor integration and configuration" "$HYPR_DIR"
 
 # 7a. starship — build a minimal .deb from the official musl binary (no Rust toolchain required)
@@ -371,6 +514,51 @@ DESKTOP_DIR="$WORK_DIR/desktop"
 DESKTOP_BUILD="$WORK_DIR/build/desktop"
 mkdir -p "$DESKTOP_DIR" "$DESKTOP_BUILD"
 RYOKU_BUILD_DIR="$DESKTOP_BUILD" "$REPO_ROOT/release/packages/ryoku-desktop/payload.sh" install "$DESKTOP_DIR" systemd
+# KDE's Open With list is built from desktop files' declared MimeType values.
+# The distro Kate and Okular launchers advertise only a subset of the file
+# types Ryoku selects as defaults, so provide hidden compatibility entries
+# that point to those installed applications and declare the complete map.
+cat > "$DESKTOP_DIR/usr/share/applications/ryoku-kate.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Ryoku Text Editor
+NoDisplay=true
+TryExec=kate
+Exec=kate -b %U
+Terminal=false
+MimeType=text/plain;text/markdown;text/english;text/x-readme;text/x-makefile;text/x-c++hdr;text/x-java;text/x-moc;text/x-pascal;text/x-tcl;text/x-tex;text/x-c;text/x-c++;application/json;text/xml;application/xml;text/x-shellscript;application/x-shellscript;text/x-python;text/x-lua;text/css;text/x-csrc;text/x-chdr;text/x-c++src;text/x-go;application/toml;text/x-toml;application/x-yaml;text/yaml;
+DESKTOP
+cat > "$DESKTOP_DIR/usr/share/applications/ryoku-okular.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Ryoku PDF Viewer
+NoDisplay=true
+TryExec=okular
+Exec=okular %U
+Terminal=false
+MimeType=application/pdf;
+DESKTOP
+cat > "$DESKTOP_DIR/usr/share/applications/ryoku-web-browser.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Ryoku Web Browser
+NoDisplay=true
+TryExec=sensible-browser
+Exec=sensible-browser %U
+Terminal=false
+MimeType=text/html;application/xhtml+xml;
+DESKTOP
+# Point Dolphin/KDE at launchers that really claim these types, and publish
+# the same choices in the generic XDG layer for other file managers.
+sed -i \
+  -e 's/org\.kde\.kate\.desktop/ryoku-kate.desktop/g' \
+  -e 's/org\.kde\.okular\.desktop/ryoku-okular.desktop/g' \
+  -e 's/^text\/html=ryoku-kate\.desktop$/text\/html=ryoku-web-browser.desktop/' \
+  "$DESKTOP_DIR/etc/xdg/mimeapps.list"
+sed -i '/^text\/html=/a application/xhtml+xml=ryoku-web-browser.desktop' \
+  "$DESKTOP_DIR/etc/xdg/mimeapps.list"
+install -Dm644 "$DESKTOP_DIR/etc/xdg/mimeapps.list" \
+  "$DESKTOP_DIR/etc/xdg/kde-mimeapps.list"
 DESKTOP_SHORTCUTS_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/DesktopShortcuts.qml"
 DESKTOP_SHORTCUTS_HELPER="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/stage/modules/ii/background/shortcuts/desktop_shortcuts.py"
 LAUNCHER_GRID_QML="$DESKTOP_DIR/usr/share/ryoku/config/quickshell/shell/modules/launcher/variants/main/ResultGrid.qml"
@@ -495,6 +683,15 @@ fi
 if command -v systemd-sysusers >/dev/null 2>&1; then
   systemd-sysusers >/dev/null 2>&1 || true
 fi
+# Dolphin's Samba Share tab needs regular desktop accounts in sambashare.
+# Do not start smbd here: users can configure a share, then choose when to
+# expose it on the network.
+if getent group sambashare >/dev/null 2>&1 && command -v adduser >/dev/null 2>&1; then
+  getent passwd | while IFS=: read -r _user _password _uid _gid _gecos _home _shell; do
+    [ "$_uid" -ge 1000 ] 2>/dev/null && [ "$_uid" -lt 60000 ] 2>/dev/null && [ -d "$_home" ] || continue
+    adduser --quiet "$_user" sambashare >/dev/null 2>&1 || true
+  done
+fi
 if command -v udevadm >/dev/null 2>&1 && [ -d /run/udev ]; then
   udevadm control --reload-rules >/dev/null 2>&1 || true
   udevadm trigger --subsystem-match=i2c-dev >/dev/null 2>&1 || true
@@ -533,6 +730,9 @@ fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
 fi
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+fi
 
 exit 0
 EOF
@@ -540,7 +740,7 @@ chmod 755 "$DESKTOP_DIR/DEBIAN/postinst"
 
 find "$DESKTOP_DIR/usr/share/ryoku" \( -name "README.md" -o -name "__pycache__" -o -name "*.pyc" \) -exec rm -rf {} + 2>/dev/null || true
 package_deb "ryoku-desktop" "$ARCH" \
-  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), quickshell (>= $QUICKSHELL_PKGVER), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin" \
+  "ryoku-cli (>= $PKGVER), ryoku-shell (>= $PKGVER), ryoku-palette-bridge (>= $PKGVER), ryoku-blobs (>= $PKGVER), ryoku-desktop-hyprland (>= $PKGVER), quickshell (>= $QUICKSHELL_PKGVER), adduser, kitty, dolphin, dolphin-plugins, kate, okular, sensible-utils, kio-extras, libkf6purpose-bin, kdenetwork-filesharing, samba, kdeconnect, thunderbird, ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qtquick-controls, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, pipewire-alsa, libasound2-plugins, wtype, gpu-screen-recorder-cli (= $GPU_SR_DEB_VERSION), swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, validity-rs-archive-keyring (= 2026.10.25), validity-daemon (= 0.1.1-1), xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin" \
   "Ryoku Desktop Environment (metapackage and system configuration)" "$DESKTOP_DIR"
 
 # 8. Index packages into repository
@@ -589,4 +789,19 @@ cat << EOF > "$OUT_DIR/release.json"
 {"schema":1,"release":"$PKGVER","name":"$CODENAME","channel":"stable","version":"$PKGVER","commit":"$COMMIT","date":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 EOF
 
-log "Debian repository ready at $OUT_DIR"
+if [ -e "$PUBLISH_OUT_DIR" ]; then
+  BACKUP_OUT_DIR="${PUBLISH_OUT_DIR}.previous.$$"
+  [ ! -e "$BACKUP_OUT_DIR" ] || die "refusing to overwrite existing backup: $BACKUP_OUT_DIR"
+  mv "$PUBLISH_OUT_DIR" "$BACKUP_OUT_DIR" || die "could not preserve the previous output directory"
+fi
+if ! mv "$OUT_DIR" "$PUBLISH_OUT_DIR"; then
+  [ -z "$BACKUP_OUT_DIR" ] || mv "$BACKUP_OUT_DIR" "$PUBLISH_OUT_DIR"
+  BACKUP_OUT_DIR=""
+  die "could not publish the completed repository"
+fi
+OUT_DIR=""
+if [ -n "$BACKUP_OUT_DIR" ]; then
+  rm -rf "$BACKUP_OUT_DIR"
+  BACKUP_OUT_DIR=""
+fi
+log "Debian repository ready at $PUBLISH_OUT_DIR"

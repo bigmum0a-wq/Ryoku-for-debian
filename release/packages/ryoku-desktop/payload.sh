@@ -265,8 +265,8 @@ EOF
 
   # pip: PEP 668 --user installs (materialized to ~/.config/pip/pip.conf).
   install -Dm644 "$_repo/ryoku/apps/pip/pip.conf" "$cfg/pip/pip.conf"
-  # neovim as the default text/code editor: the handler ships system-wide and
-  # the mimeapps map is materialized, so the mapping reaches installs on update.
+  # Neovim remains available as an explicit Open With option. Kate is the
+  # default text/code editor in the MIME map, including specialized text types.
   install -Dm644 "$_repo/ryoku/apps/nvim/ryoku-nvim.desktop" \
     "$pkgdir/usr/share/applications/ryoku-nvim.desktop"
   # Compress video / Install app: launcher-searchable tools that open a

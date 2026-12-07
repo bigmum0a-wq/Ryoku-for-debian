@@ -1516,6 +1516,10 @@ if [ -d /run/systemd/system ]; then
   # install deploy does not start it early; the restart relaunches the resident
   # picker too.
   systemctl --user try-restart ryogami.service 2>/dev/null || true
+  # Drop the old timers.target link created by earlier builds, then bind the
+  # optional collector to Ryoku's session target. Its unit has the session-key
+  # condition, so a KDE-only login never starts it.
+  systemctl --user disable --now ryoku-ai-usage.timer 2>/dev/null || true
   systemctl --user enable --now ryoku-ai-usage.timer 2>/dev/null || true
   # the BlueZ pairing agent (#308): the unit rides the materialized config dir;
   # start it now so a converted dev box pairs BLE HID without a relogin.

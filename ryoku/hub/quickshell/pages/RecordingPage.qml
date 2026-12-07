@@ -470,7 +470,10 @@ Item {
 
     Process {
         id: debianFlatpakProbe
-        command: ["sh", "-c", ". /etc/os-release; major=${VERSION_ID%%.*}; [ \"$ID\" = debian ] && [ \"$major\" -ge 13 ] && [ \"$(dpkg --print-architecture)\" = amd64 ]"]
+        // Parrot is Debian-based but has its own ID and version number. The
+        // previous Debian VERSION_ID >= 13 check hid the supported install
+        // route on Parrot even though its APT and Flatpak tooling work here.
+        command: ["sh", "-c", ". /etc/os-release; case \"$ID $ID_LIKE\" in *debian*|*parrot*) [ \"$(dpkg --print-architecture 2>/dev/null)\" = amd64 ] && command -v apt-get >/dev/null ;; *) exit 1 ;; esac"]
         running: true
         onExited: code => pg.debianFlatpakInstallAvailable = code === 0
     }
@@ -783,7 +786,7 @@ Item {
                         width: parent.width - Tokens.s4 * 2
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
-                        text: I18n.tr("On Debian 13+, install the Flathub app system-wide. Recording still needs an encoder supported by this GPU and session.")
+                        text: I18n.tr("On Debian-based x86-64 systems, install the Flathub app system-wide. Recording still needs an encoder supported by this GPU and session.")
                         color: Tokens.inkMuted; font.family: Tokens.ui
                         font.pixelSize: Tokens.fSmall
                     }

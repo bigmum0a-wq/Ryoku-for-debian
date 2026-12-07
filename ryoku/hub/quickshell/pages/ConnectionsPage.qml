@@ -2331,12 +2331,14 @@ Item {
         property string hsPw: ""
         property bool hsActive: false
         property bool hsBusy: false
+        property string hsError: ""
         property string hsEdit: ""
         property string hsDraft: ""
 
         function applyHotspot() {
             if (hs.hsBusy || hs.hsPw.length < 8)
                 return;
+            hs.hsError = "";
             hs.hsBusy = true;
             // A single radio may keep its Wi-Fi uplink while hosting an AP,
             // but many drivers require both virtual interfaces on one channel.
@@ -2353,6 +2355,8 @@ Item {
                 + 'band=a; channel=$(((freq - 5000) / 5)); '
                 + 'elif [ "$freq" -ge 5955 ] && [ "$freq" -le 7115 ]; then '
                 + 'band=6GHz; channel=$(((freq - 5950) / 5)); fi; fi; '
+                + 'if [ "$band" = a ] && [ "$channel" -ge 52 ] && [ "$channel" -le 144 ] && iw reg get 2>/dev/null | grep -q "^country 00:"; then '
+                + 'echo "The Wi-Fi regulatory country is unset. Ryoku is keeping the uplink connected; configure the correct country for this computer or connect to a non-DFS channel before starting the hotspot." >&2; exit 1; fi; '
                 + 'if nmcli -t connection show "$c" >/dev/null 2>&1; then '
                 + 'nmcli connection modify "$c" 802-11-wireless.ssid "$1" 802-11-wireless.mode ap 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared; '
                 + 'else '
@@ -2409,8 +2413,11 @@ Item {
 
         Process {
             id: hsApplyProc
-            onExited: {
+            stderr: StdioCollector { id: hsApplyError }
+            onExited: function(exitCode) {
                 hs.hsBusy = false;
+                if (exitCode !== 0)
+                    hs.hsError = hsApplyError.text.trim() || I18n.tr("NetworkManager could not start the hotspot. Check the Wi-Fi country and channel settings.");
                 hs.refreshHotspot();
             }
         }
@@ -2534,6 +2541,16 @@ Item {
                         }
                     }
                 }
+            }
+
+            Text {
+                visible: hs.hsError.length > 0
+                width: parent.width
+                text: hs.hsError
+                color: Tokens.ink
+                wrapMode: Text.Wrap
+                font.family: Tokens.ui
+                font.pixelSize: Tokens.fSmall
             }
 
             // credentials.

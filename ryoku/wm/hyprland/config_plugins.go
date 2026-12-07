@@ -244,10 +244,9 @@ func pluginBlocks(o Overrides) []pluginBlock {
 
 	if ib := p.Imgborders; ib.Enabled {
 		opts := []string{
-			"enabled = true",
 			fmt.Sprintf("image = %s", luaStr(ib.Image)),
-			fmt.Sprintf("sizes = %s", luaStr(ib.Sizes)),
-			fmt.Sprintf("insets = %s", luaStr(ib.Insets)),
+			fmt.Sprintf("sizes = %s", luaCSSGaps(ib.Sizes, "8,8,8,8")),
+			fmt.Sprintf("insets = %s", luaCSSGaps(ib.Insets, "0,0,0,0")),
 			fmt.Sprintf("scale = %s", luaNum(ib.Scale)),
 			fmt.Sprintf("smooth = %t", ib.Smooth),
 			fmt.Sprintf("blur = %t", ib.Blur),
@@ -334,6 +333,35 @@ func pluginBlocks(o Overrides) []pluginBlock {
 		}
 	}
 	return out
+}
+
+// luaCSSGaps converts the Hub's comma-separated left,right,top,bottom form
+// into the css_gaps table Hyprland's Lua config provider accepts. A scalar is
+// also accepted by that provider and remains a scalar here.
+func luaCSSGaps(value, fallback string) string {
+	parse := func(s string) ([]int, bool) {
+		parts := strings.Split(s, ",")
+		if len(parts) != 1 && len(parts) != 4 {
+			return nil, false
+		}
+		values := make([]int, len(parts))
+		for i, part := range parts {
+			n, err := strconv.Atoi(strings.TrimSpace(part))
+			if err != nil || n < 0 {
+				return nil, false
+			}
+			values[i] = n
+		}
+		return values, true
+	}
+	values, ok := parse(value)
+	if !ok {
+		values, _ = parse(fallback)
+	}
+	if len(values) == 1 {
+		return strconv.Itoa(values[0])
+	}
+	return fmt.Sprintf("{ left = %d, right = %d, top = %d, bottom = %d }", values[0], values[1], values[2], values[3])
 }
 
 // genScrolling: the scrolling layout is Hyprland core (0.54+), configured under

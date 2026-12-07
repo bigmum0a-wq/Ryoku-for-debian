@@ -38,7 +38,7 @@ Item {
         { key: "imageConverter", icon: "transform", label: "Image converter", defaultEnabled: false },
         { key: "mediaControls", icon: "album", label: "Media Controls", defaultEnabled: false },
         { key: "visualizer", icon: "graphic_eq", label: "Visualizer", defaultEnabled: false },
-        { key: "systemMonitor", icon: "monitor_heart", label: "System Monitor", defaultEnabled: false },
+        { key: "systemMonitor", icon: "monitor_heart", label: "System Monitor", defaultEnabled: true },
         { key: "battery", icon: "battery_full", label: "Battery", defaultEnabled: false },
         { key: "notes", icon: "sticky_note_2", label: "Notes", defaultEnabled: false },
         { key: "calendarUpcoming", icon: "event", label: "Upcoming Events", defaultEnabled: false },

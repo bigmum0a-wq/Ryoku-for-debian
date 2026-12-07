@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORK_DIR=${RYOKU_QUICKSHELL_WORK_DIR:-$(mktemp -d)}
+SOURCE_CACHE_DIR=${RYOKU_QUICKSHELL_SOURCE_CACHE:-$SCRIPT_DIR/source-cache}
 POOL_DIR=${RYOKU_QUICKSHELL_POOL_DIR:-$SCRIPT_DIR/out/pool/main/r/ryoku}
 ARCH=${RYOKU_DEB_ARCH:-$(dpkg --print-architecture)}
 HOST_ARCH=$(dpkg-architecture -qDEB_HOST_ARCH)
@@ -13,7 +14,7 @@ HOST_ARCH=$(dpkg-architecture -qDEB_HOST_ARCH)
 }
 
 QS_VERSION=0.3.2
-QS_PACKAGE_VERSION=0.3.2-1+ryoku1
+QS_PACKAGE_VERSION=0.3.2-1+ryoku3
 QS_SOURCE_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v${QS_VERSION}.tar.gz"
 QS_SOURCE_SHA256=f14115a73c9fff6aa6399f924b632e88c3ce2cead2657f814a7825341f35baad
 CPPTRACE_VERSION=1.0.4
@@ -33,7 +34,8 @@ for tool in cmake ninja curl sha256sum tar dpkg-deb dpkg-shlibdeps dpkg-architec
   command -v "$tool" >/dev/null || { printf 'build-quickshell-deb: missing build tool: %s\n' "$tool" >&2; exit 1; }
 done
 
-mkdir -p "$WORK_DIR/downloads" "$WORK_DIR/source" "$WORK_DIR/build" "$WORK_DIR/package" "$POOL_DIR"
+mkdir -p "$SOURCE_CACHE_DIR" "$WORK_DIR/source" "$WORK_DIR/build" \
+  "$WORK_DIR/shlibdeps/debian" "$POOL_DIR"
 
 fetch_pinned() {
   local url=$1 output=$2 expected_sha=$3
@@ -47,10 +49,10 @@ fetch_pinned() {
   }
 }
 
-QS_ARCHIVE="$WORK_DIR/downloads/quickshell-${QS_VERSION}.tar.gz"
-CPPTRACE_ARCHIVE="$WORK_DIR/downloads/cpptrace-${CPPTRACE_VERSION}.tar.gz"
-ZSTD_ARCHIVE="$WORK_DIR/downloads/zstd-${ZSTD_VERSION}.tar.gz"
-LIBDWARF_ARCHIVE="$WORK_DIR/downloads/libdwarf-${LIBDWARF_REVISION}.tar.gz"
+QS_ARCHIVE="$SOURCE_CACHE_DIR/quickshell-${QS_VERSION}.tar.gz"
+CPPTRACE_ARCHIVE="$SOURCE_CACHE_DIR/cpptrace-${CPPTRACE_VERSION}.tar.gz"
+ZSTD_ARCHIVE="$SOURCE_CACHE_DIR/zstd-${ZSTD_VERSION}.tar.gz"
+LIBDWARF_ARCHIVE="$SOURCE_CACHE_DIR/libdwarf-${LIBDWARF_REVISION}.tar.gz"
 fetch_pinned "$QS_SOURCE_URL" "$QS_ARCHIVE" "$QS_SOURCE_SHA256"
 fetch_pinned "$CPPTRACE_SOURCE_URL" "$CPPTRACE_ARCHIVE" "$CPPTRACE_SOURCE_SHA256"
 fetch_pinned "$ZSTD_SOURCE_URL" "$ZSTD_ARCHIVE" "$ZSTD_SOURCE_SHA256"
@@ -61,16 +63,23 @@ CPPTRACE_SOURCE="$WORK_DIR/source/cpptrace-${CPPTRACE_VERSION}"
 ZSTD_SOURCE="$WORK_DIR/source/zstd-${ZSTD_VERSION}"
 LIBDWARF_SOURCE="$WORK_DIR/source/libdwarf-${LIBDWARF_REVISION}"
 rm -rf "$QS_SOURCE" "$CPPTRACE_SOURCE" "$ZSTD_SOURCE" "$LIBDWARF_SOURCE" \
-  "$WORK_DIR/build/quickshell" "$WORK_DIR/package/quickshell"
+  "$WORK_DIR/build/quickshell" "$WORK_DIR/shlibdeps/debian/quickshell"
 mkdir -p "$QS_SOURCE" "$CPPTRACE_SOURCE" "$ZSTD_SOURCE" "$LIBDWARF_SOURCE"
 tar --strip-components=1 -xzf "$QS_ARCHIVE" -C "$QS_SOURCE"
 tar --strip-components=1 -xzf "$CPPTRACE_ARCHIVE" -C "$CPPTRACE_SOURCE"
 tar --strip-components=1 -xzf "$ZSTD_ARCHIVE" -C "$ZSTD_SOURCE"
 tar --strip-components=1 -xzf "$LIBDWARF_ARCHIVE" -C "$LIBDWARF_SOURCE"
 
+# NetworkManager may report a newer state than this pinned Quickshell release
+# knows about. Keep the frontend mapping defined for those future enum values.
+NM_DEVICE_SOURCE="$QS_SOURCE/src/network/nm/device.cpp"
+sed -i '/case 110 \.\.\. 120: return ConnectionState::Disconnecting;/a\		default: return ConnectionState::Unknown;' "$NM_DEVICE_SOURCE"
+NM_WIRELESS_SOURCE="$QS_SOURCE/src/network/nm/wireless.cpp"
+sed -i '/case NM80211Mode::Mesh: return WifiDeviceMode::Mesh;/a\		default: return WifiDeviceMode::Unknown;' "$NM_WIRELESS_SOURCE"
+
 SYSTEM_WL_PROTOCOLS_DIR=$(pkg-config --variable=pkgdatadir wayland-protocols 2>/dev/null || true)
 if [ -z "$SYSTEM_WL_PROTOCOLS_DIR" ] || [ ! -f "$SYSTEM_WL_PROTOCOLS_DIR/staging/ext-background-effect/ext-background-effect-v1.xml" ]; then
-  WL_PROTOCOLS_ARCHIVE="$WORK_DIR/downloads/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.gz"
+  WL_PROTOCOLS_ARCHIVE="$SOURCE_CACHE_DIR/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.gz"
   WL_PROTOCOLS_SOURCE="$WORK_DIR/source/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}"
   WL_PROTOCOLS_PC_DIR="$WORK_DIR/pkgconfig"
   fetch_pinned "$WAYLAND_PROTOCOLS_URL" "$WL_PROTOCOLS_ARCHIVE" "$WAYLAND_PROTOCOLS_SHA256"
@@ -91,7 +100,8 @@ fi
 
 MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 BUILD_DIR="$WORK_DIR/build/quickshell"
-STAGE_DIR="$WORK_DIR/package/quickshell"
+SHLIB_WORKDIR="$WORK_DIR/shlibdeps"
+STAGE_DIR="$SHLIB_WORKDIR/debian/quickshell"
 CONFIG_LOG="$WORK_DIR/quickshell-cmake-configure.log"
 
 cmake -S "$QS_SOURCE" -B "$BUILD_DIR" -G Ninja \
@@ -157,9 +167,8 @@ QML_DIR="$STAGE_DIR/usr/lib/${MULTIARCH}/qt6/qml/Quickshell"
   exit 1
 }
 
-SHLIB_WORKDIR="$WORK_DIR/shlibdeps"
-rm -rf "$SHLIB_WORKDIR"
 mkdir -p "$SHLIB_WORKDIR/debian"
+mkdir -p "$STAGE_DIR/DEBIAN"
 cat > "$SHLIB_WORKDIR/debian/control" <<'EOF'
 Source: quickshell
 
@@ -174,7 +183,7 @@ done < <(find "$STAGE_DIR/usr/lib" -type f -name '*.so*' -print0)
 SHLIBS=$( (cd "$SHLIB_WORKDIR" && dpkg-shlibdeps -O "${SHLIB_ARGS[@]}") | sed -n 's/^shlibs:Depends=//p' )
 [ -n "$SHLIBS" ] || { printf 'build-quickshell-deb: could not derive shared-library dependencies\n' >&2; exit 1; }
 
-mkdir -p "$STAGE_DIR/DEBIAN" "$STAGE_DIR/usr/share/doc/quickshell"
+mkdir -p "$STAGE_DIR/usr/share/doc/quickshell"
 install -m 0644 "$QS_SOURCE/LICENSE" "$STAGE_DIR/usr/share/doc/quickshell/copyright"
 install -m 0644 "$QS_SOURCE/LICENSE-GPL" "$STAGE_DIR/usr/share/doc/quickshell/LICENSE-GPL"
 cat > "$STAGE_DIR/DEBIAN/control" <<EOF
@@ -184,7 +193,7 @@ Section: x11
 Priority: optional
 Architecture: $ARCH
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: $SHLIBS, hicolor-icon-theme, libqt6svg6
+Depends: $SHLIBS, hicolor-icon-theme, libqt6svg6, qml6-module-qtquick-controls
 Description: Qt Quick toolkit for Ryoku desktop shells
  Quickshell 0.3.2 built against the Qt version on the Debian package builder.
  This build includes upstream IPC handler lifecycle fixes and Ryoku features.

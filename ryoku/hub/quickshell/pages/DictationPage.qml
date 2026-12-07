@@ -35,6 +35,9 @@ Item {
     property bool loaded: false
     property bool packageAvailable: false
     property string packageReason: ""
+    property string packageSource: ""
+    property string packageURL: ""
+    property string packageSHA256: ""
     readonly property bool installAvailable: pg.packageAvailable
     readonly property string installUnavailableReason: pg.packageReason
     property bool openaiKeySet: false
@@ -159,8 +162,19 @@ Item {
     function installVoxtype() {
         if (!pg.installAvailable)
             return;
-        Spawn.runApp(["kitty", "--hold", "-e", "ryoku-host", "pkg", "install",
-            "--aur", "voxtype-bin"], { label: "kitty" });
+        if (pg.packageSource === "upstream-deb") {
+            const install = "set -eu; deb=\"$(mktemp --suffix=.deb)\"; trap 'rm -f \"$deb\"' EXIT; "
+                + "curl -fL --retry 3 --retry-delay 2 \"" + pg.packageURL + "\" -o \"$deb\"; "
+                + "printf '%s  %s\\n' \"" + pg.packageSHA256 + "\" \"$deb\" | sha256sum -c -; "
+                + "sudo apt-get install -y \"$deb\"";
+            Spawn.runApp(["kitty", "--hold", "-e", "sh", "-c", install], { label: "kitty" });
+            return;
+        }
+        const args = ["ryoku-host", "pkg", "install"];
+        if (pg.packageSource === "aur")
+            args.push("--aur");
+        args.push("voxtype-bin");
+        Spawn.runApp(["kitty", "--hold", "-e"].concat(args), { label: "kitty" });
     }
 
     // Removal stops the user service through the init-neutral host seam, then
@@ -195,6 +209,9 @@ Item {
                     pg.installed = d.installed === true;
                     pg.packageAvailable = d.packageAvailable !== false;
                     pg.packageReason = d.packageReason || "";
+                    pg.packageSource = d.packageSource || "";
+                    pg.packageURL = d.packageURL || "";
+                    pg.packageSHA256 = d.packageSHA256 || "";
                     pg.openaiKeySet = d.openaiKeySet === true;
                     pg.loaded = true;
                 } catch (e) {

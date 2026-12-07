@@ -10,6 +10,9 @@ export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_CURRENT_DESKTOP="Hyprland"
 export XDG_SESSION_DESKTOP="Hyprland"
 export XDG_SESSION_TYPE="wayland"
+# KDE's service cache looks for $XDG_MENU_PREFIX-applications.menu. Ryoku
+# ships the standard Plasma menu; tell KDE apps (including Dolphin) to use it.
+export XDG_MENU_PREFIX="plasma-"
 
 # Ensure user configs exist before Hyprland or systemd user units read them
 if [ ! -f "$XDG_CONFIG_HOME/hypr/hyprland.lua" ] || \

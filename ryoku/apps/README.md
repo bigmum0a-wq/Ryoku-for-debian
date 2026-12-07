@@ -1,7 +1,7 @@
 # apps/
 
 The applications Ryoku ships and their settings, one folder per app. Each folder
-maps to a place under `~/.config` (except the small helper script noted below).
+maps to a place under `~/.config`, unless a different install path is listed.
 
 ## What's here
 
@@ -20,8 +20,8 @@ maps to a place under `~/.config` (except the small helper script noted below).
 - `starship/` The prompt. Five layouts share one active `starship.toml`: Pill,
   Minimal, Two line, Powerline and Lean. The Hub chooses the layout and whether
   its named palette stays fixed or follows the wallpaper.
-- `nvim/` The editor (LazyVim seed) plus `ryoku-nvim.desktop`, which registers
-  neovim as the default text handler.
+- `nvim/` The optional editor (LazyVim seed) plus `ryoku-nvim.desktop`. It is
+  available from the application menu; Ryoku's defaults open text in Kate.
 - `yazi/` The terminal file manager (`yazi.toml`).
 - `npm/` (`npmrc`) and `pip/` (`pip.conf`) keep each package manager writing under
   the home, so neither needs root.
@@ -35,7 +35,8 @@ maps to a place under `~/.config` (except the small helper script noted below).
   older profile once, and copies the theme into the Flathub Vesktop's own
   folder, which its sandbox keeps apart from `~/.config` (see
   `../cli/internal/doctor/reconcile_discord_theme.go`).
-- `mimeapps.list` The default-application map (text files route to neovim).
+- `mimeapps.list` The default-application map: folders open in Dolphin, text in
+  Kate, PDFs in Okular, and media in mpv.
 
 ## GUI apps
 
@@ -142,7 +143,7 @@ in `window_rules.lua` (see `float-ryostore`).
 | `npm/`          | `~/.npmrc`                                 |
 | `pip/`          | `~/.config/pip/pip.conf`                  |
 | `vesktop/`      | `~/.config/vesktop/` and `~/.config/equibop/`: the theme under `themes/`, the Vencord settings seed at `settings/settings.json` |
-| `mimeapps.list` | `~/.config/mimeapps.list`                 |
+| `mimeapps.list` | `/usr/local/share/applications/mimeapps.list`; user choices stay higher priority |
 
 The `ryoku-fastfetch` wrapper must also land on `PATH` (for example
 `~/.local/bin/ryoku-fastfetch`) so fish can call it on terminal start. It draws

@@ -320,6 +320,21 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 divider: true
+                label: I18n.tr("System monitor widget")
+                desc: I18n.tr("Show CPU, memory and graphics activity on the desktop. Use Edit widgets on the desktop to move or style it.")
+                controlWidth: systemMonitor.implicitWidth
+                Sw {
+                    id: systemMonitor
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: StageCommon.Config.options.background.widgets.systemMonitor.enable !== false
+                    onToggled: v => StageCommon.Config.options.background.widgets.systemMonitor.enable = v
+                }
+            }
+            SettingRow {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                divider: true
                 label: I18n.tr("Hidden items stay saved")
                 desc: I18n.tr("Adding items to a hidden category keeps it hidden and shows where to make it visible again")
             }

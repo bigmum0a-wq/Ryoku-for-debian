@@ -83,7 +83,7 @@ func wmSplit() (string, map[string]bool) {
 
 func runDesktop(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("desktop needs get|defaults|schema|unhonored|save|preview|restore|set-rebind|cursors|icons|icon-theme|layouts|variants|plugins|scheme|anim-preset")
+		return fmt.Errorf("desktop needs get|defaults|schema|unhonored|save|preview|restore|set-rebind|cursors|icons|icon-theme|font|layouts|variants|plugins|scheme|anim-preset")
 	}
 	switch args[0] {
 	case "get":
@@ -121,7 +121,18 @@ func runDesktop(args []string) error {
 	case "cursors":
 		return printJSON(listCursorThemes())
 	case "icons":
+		if len(args) >= 2 && args[1] == "install" {
+			if len(args) < 3 {
+				return fmt.Errorf("desktop icons install needs an icon theme archive or index.theme file")
+			}
+			return installIconThemeFile(args[2])
+		}
 		return printJSON(listIconThemes())
+	case "font":
+		if len(args) < 2 || args[1] != "install" || len(args) < 3 {
+			return fmt.Errorf("desktop font install needs a .ttf, .otf, .ttc, or .otc file")
+		}
+		return installUserFont(args[2])
 	case "icon-theme":
 		if len(args) == 1 {
 			return printJSON(map[string]string{"theme": currentIconTheme()})

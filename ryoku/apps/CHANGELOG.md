@@ -1,6 +1,12 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- **Sensible file defaults.** Folders open in Dolphin, text and code files open
+  in Kate instead of a terminal Neovim session, and PDFs open in Okular. These
+  defaults ship below the user's own `mimeapps.list` so personal choices win.
+- **Install personal appearance assets.** Settings can import font files into
+  the account's font directory and validated icon themes from ZIP/TAR.GZ files
+  or an unpacked `index.theme`, without asking for root.
 - **Thunar follows the terminal picked in Settings.** Folder paths and quoted
   commands stay intact with or without the Xfce preferred-app helper.
 

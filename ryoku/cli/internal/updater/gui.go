@@ -13,6 +13,7 @@ import (
 	"time"
 	"unsafe"
 
+	"ryoku-cli/internal/host"
 	i18n "ryoku-i18n"
 )
 
@@ -33,6 +34,29 @@ func guiUpdate(args []string) error {
 	self, err := os.Executable()
 	if err != nil {
 		return err
+	}
+	if updateInitSystem() == host.Systemd {
+		// A Hub-launched update must outlive ryoku-shell.service: stage two
+		// stops that service while it replaces the live configuration. A child
+		// detached with setsid still belongs to the service's cgroup and gets
+		// killed by systemd, leaving the Hub to report an orphaned run. Put the
+		// PTY host in its own transient user service under app.slice instead.
+		runner, err := exec.LookPath("systemd-run")
+		if err != nil {
+			return fmt.Errorf("systemd-run is required to launch a desktop update safely: %w", err)
+		}
+		unit := fmt.Sprintf("ryoku-update-gui-%d", os.Getpid())
+		cmdArgs := []string{
+			"--user", "--unit=" + unit, "--collect", "--quiet", "--setenv=RYOKU_UPDATE_UI=hub",
+			"--property=Type=exec", "--property=Slice=app.slice",
+			self, "update", "--gui-host",
+		}
+		cmdArgs = append(cmdArgs, args...)
+		cmd := exec.Command(runner, cmdArgs...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf(i18n.T("could not start the update: %w: %s"), err, strings.TrimSpace(string(out)))
+		}
+		return nil
 	}
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	if err != nil {

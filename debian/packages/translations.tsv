@@ -263,7 +263,7 @@ v4l2loopback-dkms	v4l2loopback-dkms	optional	Provided by a restricted COPR.
 vdirsyncer	vdirsyncer	desktop	
 vimix-cursors	-	desktop	Ryoku-owned RPM.
 virglrenderer	virglrenderer	desktop	
-voxtype-bin	voxtype-bin	extra	Ryoku-owned Debian package.
+voxtype-bin	voxtype	extra	Optional voice-dictation engine; install manually from Ryoku Settings > Dictation when desired.
 vulkan-icd-loader	libvulkan1	desktop	
 vulkan-intel	vulkan-intel	hardware:intel	
 vulkan-radeon	vulkan-radeon	hardware:amd	

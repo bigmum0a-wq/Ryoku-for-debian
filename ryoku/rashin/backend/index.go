@@ -240,8 +240,19 @@ func guiMapBody() string {
 	return b.String()
 }
 
-// ryokuPackages are queried for installed versions in desktop.md.
-var ryokuPackages = []string{"ryoku-shell", "ryoku-hub", "ryoku", "ryoku-blobs", "ryoku-desktop", "ryoku-rashin"}
+// ryokuPackages are logical Ryoku components and their owning Debian packages.
+// Several user-facing commands ship inside a broader package; probing a
+// package named after the binary falsely reports those components as absent.
+var ryokuPackages = []struct {
+	label, packageName string
+}{
+	{"ryoku-shell", "ryoku-shell"},
+	{"ryoku-hub (binary in ryoku-shell)", "ryoku-shell"},
+	{"ryoku (binary in ryoku-cli)", "ryoku-cli"},
+	{"ryoku-blobs", "ryoku-blobs"},
+	{"ryoku-desktop", "ryoku-desktop"},
+	{"ryoku-rashin (binary in ryoku-shell)", "ryoku-shell"},
+}
 
 func desktopBody() string {
 	var b strings.Builder
@@ -264,11 +275,11 @@ func desktopBody() string {
 	b.WriteString("\n## Ryoku package versions\n\n")
 	any := false
 	for _, pkg := range ryokuPackages {
-		if v := packageVersion(pkg); v != "" {
-			fmt.Fprintf(&b, "- %s %s\n", pkg, v)
+		if v := packageVersion(pkg.packageName); v != "" {
+			fmt.Fprintf(&b, "- %s %s\n", pkg.label, v)
 			any = true
 		} else {
-			fmt.Fprintf(&b, "- %s (not installed)\n", pkg)
+			fmt.Fprintf(&b, "- %s (not installed)\n", pkg.label)
 		}
 	}
 	if !any {

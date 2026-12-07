@@ -120,7 +120,14 @@ func (a *App) phonePackageInstalled(manager PackageManager, name string) bool {
 		case DNF:
 			result = a.probe("rpm", "-q", "--whatprovides", "--quiet", packageName)
 		case APT:
-			result = a.probe("dpkg-query", "-W", "-f=${db:Status-Abbrev}", packageName)
+			// dpkg-query -W exits successfully for packages that are known to
+			// dpkg but not installed (for example, status "un"). Check the
+			// package's actual status instead of treating that as installed.
+			result = a.query("dpkg-query", "-W", "-f=${db:Status-Status}", packageName)
+			if result.Code != 0 || strings.TrimSpace(result.Output) != "installed" {
+				return false
+			}
+			continue
 		case XBPS:
 			result = a.probe("xbps-query", "-e", packageName)
 		default:

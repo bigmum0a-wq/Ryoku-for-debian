@@ -174,6 +174,20 @@ Singleton {
                 merged[k] = _deepFill(Object.assign({}, merged[k]), defs[k]);
             }
         }
+        // The system monitor used to ship disabled. Its old `false` value was
+        // persisted for existing users, so changing only IrisDefaults would
+        // leave the widget hidden after upgrade. Enable it once for everyone;
+        // subsequent choices in the widget editor or Hub remain user-owned.
+        const migrations = Object.assign({}, merged.migrations ?? ({}));
+        const enableSystemMonitor = migrations.systemMonitorDefaultEnabled !== 1;
+        if (enableSystemMonitor) {
+            merged.background = Object.assign({}, merged.background ?? ({}));
+            merged.background.widgets = Object.assign({}, merged.background.widgets ?? ({}));
+            merged.background.widgets.systemMonitor = Object.assign(
+                {}, merged.background.widgets.systemMonitor ?? ({}), { enable: true });
+            migrations.systemMonitorDefaultEnabled = 1;
+            merged.migrations = migrations;
+        }
         merged.panelFamily = "iris";
         if (merged.time !== null && typeof merged.time === "object") {
             merged.time = Object.assign({}, merged.time)
@@ -184,7 +198,7 @@ Singleton {
         });
         if (!root._seeded && legacyTimeFormat !== "")
             root.pending["general.clock_format_24_h"] = RyokuUi.TimeFormat.is24HourPattern(legacyTimeFormat)
-        if (!root._seeded && (needsSeed || legacyTimeFormat !== ""))
+        if (!root._seeded && (needsSeed || legacyTimeFormat !== "" || enableSystemMonitor))
             root.pending["inir"] = merged;
         root._seeded = true;
         if (Object.keys(root.pending).length > 0)

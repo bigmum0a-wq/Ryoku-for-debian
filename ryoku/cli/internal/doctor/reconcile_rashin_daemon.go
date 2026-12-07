@@ -122,6 +122,16 @@ func aiUsageUnitState(unit string) int {
 	return rashinService([]string{"--user", "is-enabled", unit})
 }
 
+func aiUsageTimerInRyokuTarget() bool {
+	config := os.Getenv("XDG_CONFIG_HOME")
+	if config == "" {
+		config = filepath.Join(os.Getenv("HOME"), ".config")
+	}
+	path := filepath.Join(config, "systemd", "user", "ryoku-session.target.wants", aiUsageTimer)
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
+}
+
 func reconcileRashinDaemon(checkOnly bool) recResult {
 	if !sys.Has("ryoku-rashin") {
 		return okRes(i18n.T("ryoku-rashin not installed"))
@@ -233,6 +243,18 @@ func reconcileAiUsageTimer(checkOnly bool) recResult {
 			return okRes(i18n.T("AI usage collector service not applicable"))
 		}
 		return okRes(i18n.T("AI usage collector timer not applicable"))
+	}
+	if state == host.ExitOK && initSystem == host.Systemd && !aiUsageTimerInRyokuTarget() {
+		if checkOnly {
+			return wouldRes(i18n.T("the AI usage collector timer is enabled outside Ryoku's session target"))
+		}
+		if code := rashinService([]string{"--user", "disable", "--now", unit}); code != host.ExitOK {
+			return failRes(i18n.T("could not remove the old AI usage timer link (service exit %d)"), code)
+		}
+		if code := rashinService([]string{"--user", "enable", "--now", unit}); code != host.ExitOK {
+			return failRes(i18n.T("could not bind the AI usage timer to Ryoku's session (service exit %d)"), code)
+		}
+		return fixedRes(i18n.T("bound the AI usage timer to the Ryoku session"))
 	}
 	if state == host.ExitOK {
 		if initSystem == host.Systemd {

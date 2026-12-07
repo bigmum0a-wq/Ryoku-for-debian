@@ -1,81 +1,8 @@
-ryoku (1.2.4-8-6) trixie; urgency=high
+ryoku (1.0.1-1-1) trixie; urgency=high
 
-  * Package Quickshell 0.3.2 built against the Debian Qt ABI to fix the upstream IPC handler destruction crash.
-  * Include the Quickshell package in signed release manifests and install it with the Ryoku packages.
+  * Keep Voxtype out of Parrot's default package set and remove session-start initialization/model download.
+  * Leave Voxtype as an explicit opt-in from Ryoku Dictation settings.
+  * Set XDG_MENU_PREFIX for Hyprland and propagate it to systemd/D-Bus so Dolphin can find installed apps.
+  * Report bundled Ryoku commands against their actual owning Debian packages in the Rashin desktop map.
 
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Thu, 03 Dec 2026 09:10:00 +0000
-
-ryoku (1.2.4-8-5) trixie; urgency=high
-
-  * Defer Launchpad icon indexing until first use, decode icons asynchronously, and add a close control.
-  * Install curl in the Debian builder so the pinned Starship and Matugen packages are included.
-  * Make repository checksum generation ShellCheck-clean.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Thu, 03 Dec 2026 06:23:44 +0000
-
-ryoku (1.2.4-8-4) trixie; urgency=high
-
-  * Gate GPU passthrough on two GPUs, recognize Debian OVMF/libvirt packages, and report unavailable passthrough components accurately.
-  * Re-encode live wallpapers before playback and retain the still image if optimization fails.
-  * Package XDG Desktop discovery, persistent visibility filters, and source-verified application removal.
-  * Correct ShellCheck findings and validate private runtime directories before setting permissions.
-  * Refuse release tags that do not match the changelog or committed release inputs.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Wed, 02 Dec 2026 09:34:35 +0000
-
-ryoku (1.2.4-8-3) trixie; urgency=high
-
-  * Gate hyprsunset on both a Ryoku session and a live Hyprland instance.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 30 Nov 2026 21:46:43 +0000
-
-ryoku (1.2.4-8-2) trixie; urgency=high
-
-  * Build Hyprbars for the installed Hyprland when no matching plugin is packaged.
-  * Keep application-native titlebar buttons suppressed and use Ryoku's controls only.
-  * Include the Hyprbars build toolchain and development libraries in the Hyprland package dependencies.
-  * Avoid copying ABI-specific plugin binaries from the package-builder host.
-  * Derive package versions from this changelog and preserve Git metadata in release builds.
-  * Run release version detection with Bash so its version matching syntax works in CI.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 30 Nov 2026 07:19:18 +0000
-
-ryoku (1.2.4-7) trixie; urgency=high
-
-  * Keep built-in and installed theme previews readable when palette contrast is invalid.
-  * Remove KDE-only theme selectors that do not change Ryoku's native palette.
-  * Preserve display scaling when physical dimensions are unavailable and report apply results.
-  * Show progress and timeout feedback for manual update checks.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 21:10:00 +0000
-
-ryoku (1.2.4-6) trixie; urgency=high
-
-  * Enable native text rendering in the Quickshell shell to test the Qt glyph-cache crash.
-  * Preserve the threaded scene graph so shell effects remain enabled.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 16:53:52 +0000
-
-ryoku (1.2.4-5) trixie; urgency=high
-
-  * Build the live wallpaper player against Debian 13 FFmpeg and Wayland libraries.
-  * Fail package builds instead of shipping a nonfunctional live-wallpaper stub.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 16:30:00 +0000
-
-ryoku (1.2.4-4) trixie; urgency=medium
-
-  * Adapt Ryoku's update flow and software dependencies for Debian-based systems.
-  * Include the complete PipeWire audio stack in the desktop package dependencies.
-  * Package the current Ryoku window controls and Debian compatibility updates.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Sun, 29 Nov 2026 14:30:00 +0000
-
-ryoku (1.1.0-1) trixie; urgency=medium
-
-  * Initial release for Debian.
-  * Implemented APT and DPKG backend in ryoku-host.
-  * Added Debian package translation catalogue (translations.tsv).
-  * Neutralized Arch-only doctor reconcilers and adapted boot checks.
-
- -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 23 Nov 2026 20:00:00 +0000
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Mon, 07 Dec 2026 19:51:23 +0000

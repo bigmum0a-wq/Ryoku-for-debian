@@ -1,0 +1,13 @@
+[Unit]
+Description=Download Ryoku's default Voxtype Whisper model
+ConditionEnvironment=RYOKU_SESSION_KEY
+PartOf=ryoku-session.target
+After=network.target
+ConditionPathExists=!%h/.local/share/voxtype/models/ggml-base.bin
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/voxtype setup --download --model base
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

@@ -5,7 +5,7 @@
 Description=Ryogami wallpaper daemon
 ConditionUser=!@system
 PartOf=ryoku-session.target
-After=ryoku-session.target
+After=graphical-session.target
 ConditionEnvironment=RYOKU_SESSION_KEY
 # a config that cannot load would otherwise restart forever; stop and let
 # doctor report it instead (start-rate keys belong in [Unit]).

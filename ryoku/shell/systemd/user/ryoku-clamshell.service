@@ -2,7 +2,7 @@
 Description=Ryoku clamshell policy daemon
 ConditionUser=!@system
 PartOf=ryoku-session.target
-After=ryoku-session.target
+After=graphical-session.target
 ConditionEnvironment=RYOKU_SESSION_KEY
 StartLimitIntervalSec=60
 StartLimitBurst=5

@@ -13,6 +13,7 @@ Item {
     property string current: ""
     property string error: ""
     property bool applying: false
+    property bool importing: false
     signal pickRequested()
 
     implicitHeight: card.implicitHeight
@@ -32,6 +33,19 @@ Item {
         applyTheme.command = ["ryoku-hub", "desktop", "icon-theme", "set", theme];
         applyTheme.running = false;
         applyTheme.running = true;
+    }
+
+    FileDialogHost {
+        id: themePicker
+        title: I18n.tr("Install an icon theme for this account")
+        nameFilters: [I18n.tr("Icon theme archives or index.theme") + " (*.zip *.tar.gz *.tgz index.theme)", I18n.tr("All files") + " (*)"]
+        onAccepted: {
+            var path = decodeURIComponent(("" + themePicker.selectedFile).replace(/^file:\/\//, ""));
+            root.error = "";
+            root.importing = true;
+            installTheme.command = ["ryoku-hub", "desktop", "icons", "install", path];
+            installTheme.running = true;
+        }
     }
 
     Process {
@@ -94,6 +108,20 @@ Item {
         }
     }
 
+    Process {
+        id: installTheme
+        stderr: StdioCollector { id: installThemeError }
+        onExited: function(code) {
+            root.importing = false;
+            if (code === 0) {
+                root.error = "";
+                root.refresh();
+            } else {
+                root.error = installThemeError.text.trim() || I18n.tr("Couldn't install this icon theme.");
+            }
+        }
+    }
+
     Component.onCompleted: root.refresh()
 
     SettingCard {
@@ -118,6 +146,22 @@ Item {
                 count: root.options.length
                 labels: root.labels
                 onOpened: root.pickRequested()
+            }
+        }
+
+        SettingRow {
+            width: parent.width
+            divider: true
+            label: I18n.tr("Install icon theme")
+            desc: root.error !== "" ? root.error
+                : I18n.tr("Choose a ZIP or TAR.GZ archive, or an index.theme file from an unpacked theme.")
+            controlWidth: 150
+            Btn {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                enabled: !root.importing && !root.applying
+                text: root.importing ? I18n.tr("INSTALLING…") : I18n.tr("CHOOSE FILE")
+                onAct: themePicker.open()
             }
         }
     }

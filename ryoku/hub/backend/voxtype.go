@@ -27,6 +27,8 @@ import (
 
 const (
 	voxtypePackage             = "voxtype-bin"
+	voxtypeDebSHA256           = "84b7256f9399d68ed51608b241cc5f632725cfcc8049206046f2baa31a7c0b0f"
+	voxtypeDebURL              = "https://github.com/peteonrails/voxtype/releases/download/v1.3.2/voxtype_1.3.2-1_amd64.deb"
 	voxtypeManagedConfigMarker = "# Ryoku dictation config for Voxtype. Managed by Ryoku Settings > Dictation"
 )
 
@@ -153,11 +155,14 @@ func voxtypeGet() error {
 			}
 		}
 	}
-	available, reason := voxtypePackageAvailability()
+	available, reason, source := voxtypePackageAvailability()
 	out := map[string]any{
 		"installed":        onPath("voxtype"),
 		"packageAvailable": available,
 		"packageReason":    reason,
+		"packageSource":    source,
+		"packageURL":       voxtypeDebURL,
+		"packageSHA256":    voxtypeDebSHA256,
 		"selected":         selectedPreset(text),
 		"enabled":          voxtypeServiceEnabled(),
 		"openaiKeySet":     extractConfigString(text, "remote_api_key") != "" || os.Getenv("VOXTYPE_WHISPER_API_KEY") != "",
@@ -239,7 +244,7 @@ func voxtypeEnsure() error {
 	}
 	migrated := false
 	if _, err := os.Stat(voxtypeConfigPath()); err != nil {
-		p, _ := presetByKey("whisper-fast")
+		p, _ := presetByKey("whisper-base")
 		if err := atomicWrite(voxtypeConfigPath(), []byte(buildVoxtypeConfig(p, "")), 0o600); err != nil {
 			return err
 		}
@@ -251,6 +256,13 @@ func voxtypeEnsure() error {
 		}
 	}
 	ensureVoxtypeUnit()
+	// The package provides the transcription engine, while Whisper models are
+	// user data. Fetch the default model once in a background user service so
+	// dictation is ready after first login without delaying shell startup.
+	if selectedPreset(readFileString(voxtypeConfigPath())) == "whisper-base" &&
+		!fileExists(modelFilePath(voxtypePreset{Key: "whisper-base", model: "base"})) && hostUsesSystemd() {
+		_ = userService("start", "--no-block", "ryoku-voxtype-model.service")
+	}
 	if voxtypeServiceEnabled() {
 		action := "start"
 		if migrated {
@@ -434,16 +446,35 @@ func onPath(bin string) bool {
 	return err == nil
 }
 
-func voxtypePackageAvailability() (bool, string) {
+func voxtypePackageAvailability() (bool, string, string) {
 	if exec.Command("ryoku-host", "pkg", "available", "--aur", voxtypePackage).Run() == nil {
-		return true, ""
+		return true, "", "aur"
+	}
+	if exec.Command("ryoku-host", "pkg", "available", voxtypePackage).Run() == nil {
+		return true, "", "repo"
+	}
+	if onPath("apt-get") {
+		arch, err := exec.Command("dpkg", "--print-architecture").Output()
+		if err != nil || strings.TrimSpace(string(arch)) != "amd64" {
+			return false, "The upstream Debian package is currently available for amd64 only.", ""
+		}
+		libc, err := exec.Command("getconf", "GNU_LIBC_VERSION").Output()
+		var major, minor int
+		var parseErr error
+		if err == nil {
+			_, parseErr = fmt.Sscanf(strings.TrimSpace(string(libc)), "glibc %d.%d", &major, &minor)
+		}
+		if err != nil || parseErr != nil || major < 2 || major == 2 && minor < 39 {
+			return false, "Upstream Voxtype requires glibc 2.39 or newer (Debian Trixie or newer).", ""
+		}
+		return true, "", "upstream-deb"
 	}
 	out, err := exec.Command("ryoku-host", "pkg", "why", voxtypePackage).Output()
 	if err != nil {
-		return false, ""
+		return false, "", ""
 	}
 	reason, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	return false, strings.TrimSpace(reason)
+	return false, strings.TrimSpace(reason), ""
 }
 
 func hostUsesSystemd() bool {
@@ -527,7 +558,7 @@ func ensureVoxtypeUnit() {
 	dropin := filepath.Join(configHome(), "systemd", "user", "voxtype.service.d", "ryoku-resilient.conf")
 	want := "# Ryoku: never give up restarting the daemon; a mic-capture crash-loop\n" +
 		"# must not permanently disable dictation.\n" +
-		"[Unit]\nStartLimitIntervalSec=0\n\n[Service]\nRestart=always\nRestartSec=2\n"
+		"[Unit]\nStartLimitIntervalSec=0\nConditionEnvironment=RYOKU_SESSION_KEY\nPartOf=ryoku-session.target\n\n[Service]\nRestart=always\nRestartSec=2\n"
 	if readFileString(dropin) != want && atomicWrite(dropin, []byte(want), 0o644) == nil {
 		_ = userService("daemon-reload")
 	}

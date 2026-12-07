@@ -914,7 +914,7 @@ function config() {
     "contentHeight": 104
    },
    "systemMonitor": {
-    "enable": false,
+    "enable": true,
     "placementStrategy": "free",
     "displayMode": "bars",
     "barCount": 32,
