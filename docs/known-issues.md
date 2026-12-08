@@ -41,3 +41,16 @@ as pending still needs a package build and a real session check before release.
   The cache-restore warning about the absent root `go.sum` was unrelated.
 - **Status:** workflow change prepared; needs a new GitHub run to confirm the
   Debian build proceeds to signing and publication.
+
+## Quickshell source host returned HTTP 500 in GitHub Actions
+
+- **Observed:** GitHub Actions run [47945532431](https://github.com/bigmum0a-wq/Ryoku-for-debian/actions/runs/47945532431)
+  rebuilt the six GPU Screen Recorder packages, then failed while fetching the
+  pinned Quickshell 0.3.2 archive. The upstream archive host returned HTTP 500
+  on all four attempts; the job exited with curl status 22 before signing.
+- **Mitigation in this branch:** fetch the same upstream 0.3.2 source tree from
+  a commit-pinned GitHub mirror first, with the official archive as fallback.
+  Each archive has its own SHA-256 pin. The mirror archive was compared with
+  the previously verified upstream archive and contained an identical tree.
+- **Status:** mitigation prepared; requires a new Actions run to confirm the
+  build, isolated signing, APT deployment and release publication complete.

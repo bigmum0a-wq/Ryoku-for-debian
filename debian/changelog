@@ -1,3 +1,11 @@
+ryoku (1.0.1-1-3) trixie; urgency=high
+
+  * Fetch Quickshell 0.3.2 from a commit-pinned GitHub mirror when the upstream archive is unavailable.
+  * Verify either archive against its own SHA-256 before using it in the build.
+  * Record the HTTP 500 failure in the Debian release workflow.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Tue, 08 Dec 2026 00:35:00 +0000
+
 ryoku (1.0.1-1-2) trixie; urgency=high
 
   * Suspend spatial wallpaper rendering while a new wallpaper is decoding and revealing.

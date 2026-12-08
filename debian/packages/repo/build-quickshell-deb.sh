@@ -15,7 +15,9 @@ HOST_ARCH=$(dpkg-architecture -qDEB_HOST_ARCH)
 
 QS_VERSION=0.3.2
 QS_PACKAGE_VERSION=0.3.2-1+ryoku3
-QS_SOURCE_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v${QS_VERSION}.tar.gz"
+QS_SOURCE_URL="https://codeload.github.com/quickshell-mirror/quickshell/tar.gz/4f508be500dea6e5732cc3d50382a0048b17e7b1"
+QS_SOURCE_MIRROR_SHA256=6806c64680b8058918f3c79d9af0603e99004601bc49bd1828029335673774c6
+QS_SOURCE_FALLBACK_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v${QS_VERSION}.tar.gz"
 QS_SOURCE_SHA256=f14115a73c9fff6aa6399f924b632e88c3ce2cead2657f814a7825341f35baad
 CPPTRACE_VERSION=1.0.4
 CPPTRACE_SOURCE_URL="https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v${CPPTRACE_VERSION}.tar.gz"
@@ -38,25 +40,48 @@ mkdir -p "$SOURCE_CACHE_DIR" "$WORK_DIR/source" "$WORK_DIR/build" \
   "$WORK_DIR/shlibdeps/debian" "$POOL_DIR"
 
 fetch_pinned() {
-  local url=$1 output=$2 expected_sha=$3
-  if [ ! -s "$output" ]; then
-    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-      --retry 3 --connect-timeout 15 --max-time 180 --output "$output" "$url"
-  fi
-  printf '%s  %s\n' "$expected_sha" "$output" | sha256sum --check --status || {
-    printf 'build-quickshell-deb: checksum mismatch for %s\n' "$output" >&2
+  local output=$1 url expected_sha temporary
+  shift
+  if [ -s "$output" ]; then
+    while [ "$#" -ge 2 ]; do
+      url=$1 expected_sha=$2
+      shift 2
+      if printf '%s  %s\n' "$expected_sha" "$output" | sha256sum --check --status; then
+        return 0
+      fi
+    done
+    printf 'build-quickshell-deb: cached source checksum mismatch for %s\n' "$output" >&2
     exit 1
-  }
+  fi
+
+  while [ "$#" -ge 2 ]; do
+    url=$1 expected_sha=$2
+    shift 2
+    temporary="${output}.download.$$"
+    rm -f "$temporary"
+    if curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      --retry 2 --connect-timeout 15 --max-time 180 --output "$temporary" "$url" \
+      && printf '%s  %s\n' "$expected_sha" "$temporary" | sha256sum --check --status; then
+      mv "$temporary" "$output"
+      return 0
+    fi
+    rm -f "$temporary"
+    printf 'build-quickshell-deb: source unavailable or checksum mismatch; trying next pinned source\n' >&2
+  done
+  printf 'build-quickshell-deb: could not fetch a checksum-verified source for %s\n' "$output" >&2
+  exit 1
 }
 
 QS_ARCHIVE="$SOURCE_CACHE_DIR/quickshell-${QS_VERSION}.tar.gz"
 CPPTRACE_ARCHIVE="$SOURCE_CACHE_DIR/cpptrace-${CPPTRACE_VERSION}.tar.gz"
 ZSTD_ARCHIVE="$SOURCE_CACHE_DIR/zstd-${ZSTD_VERSION}.tar.gz"
 LIBDWARF_ARCHIVE="$SOURCE_CACHE_DIR/libdwarf-${LIBDWARF_REVISION}.tar.gz"
-fetch_pinned "$QS_SOURCE_URL" "$QS_ARCHIVE" "$QS_SOURCE_SHA256"
-fetch_pinned "$CPPTRACE_SOURCE_URL" "$CPPTRACE_ARCHIVE" "$CPPTRACE_SOURCE_SHA256"
-fetch_pinned "$ZSTD_SOURCE_URL" "$ZSTD_ARCHIVE" "$ZSTD_SOURCE_SHA256"
-fetch_pinned "$LIBDWARF_SOURCE_URL" "$LIBDWARF_ARCHIVE" "$LIBDWARF_SOURCE_SHA256"
+fetch_pinned "$QS_ARCHIVE" \
+  "$QS_SOURCE_URL" "$QS_SOURCE_MIRROR_SHA256" \
+  "$QS_SOURCE_FALLBACK_URL" "$QS_SOURCE_SHA256"
+fetch_pinned "$CPPTRACE_ARCHIVE" "$CPPTRACE_SOURCE_URL" "$CPPTRACE_SOURCE_SHA256"
+fetch_pinned "$ZSTD_ARCHIVE" "$ZSTD_SOURCE_URL" "$ZSTD_SOURCE_SHA256"
+fetch_pinned "$LIBDWARF_ARCHIVE" "$LIBDWARF_SOURCE_URL" "$LIBDWARF_SOURCE_SHA256"
 
 QS_SOURCE="$WORK_DIR/source/quickshell"
 CPPTRACE_SOURCE="$WORK_DIR/source/cpptrace-${CPPTRACE_VERSION}"
@@ -82,7 +107,7 @@ if [ -z "$SYSTEM_WL_PROTOCOLS_DIR" ] || [ ! -f "$SYSTEM_WL_PROTOCOLS_DIR/staging
   WL_PROTOCOLS_ARCHIVE="$SOURCE_CACHE_DIR/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.gz"
   WL_PROTOCOLS_SOURCE="$WORK_DIR/source/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}"
   WL_PROTOCOLS_PC_DIR="$WORK_DIR/pkgconfig"
-  fetch_pinned "$WAYLAND_PROTOCOLS_URL" "$WL_PROTOCOLS_ARCHIVE" "$WAYLAND_PROTOCOLS_SHA256"
+  fetch_pinned "$WL_PROTOCOLS_ARCHIVE" "$WAYLAND_PROTOCOLS_URL" "$WAYLAND_PROTOCOLS_SHA256"
   rm -rf "$WL_PROTOCOLS_SOURCE" "$WL_PROTOCOLS_PC_DIR"
   mkdir -p "$WL_PROTOCOLS_SOURCE" "$WL_PROTOCOLS_PC_DIR"
   tar --strip-components=1 -xzf "$WL_PROTOCOLS_ARCHIVE" -C "$WL_PROTOCOLS_SOURCE"
