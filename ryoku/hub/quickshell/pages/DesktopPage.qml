@@ -283,7 +283,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     on: StageCommon.Config.options.background.desktopIcons.showFilesAndFolders !== false
-                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showFilesAndFolders = v
+                    onToggled: v => StageCommon.Config.setNestedValue("background.desktopIcons.showFilesAndFolders", v)
                 }
             }
             SettingRow {
@@ -298,7 +298,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     on: StageCommon.Config.options.background.desktopIcons.showApplications !== false
-                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showApplications = v
+                    onToggled: v => StageCommon.Config.setNestedValue("background.desktopIcons.showApplications", v)
                 }
             }
             SettingRow {
@@ -313,7 +313,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     on: StageCommon.Config.options.background.desktopIcons.showDesktopWidgets !== false
-                    onToggled: v => StageCommon.Config.options.background.desktopIcons.showDesktopWidgets = v
+                    onToggled: v => StageCommon.Config.setNestedValue("background.desktopIcons.showDesktopWidgets", v)
                 }
             }
             SettingRow {
@@ -328,7 +328,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     on: StageCommon.Config.options.background.widgets.systemMonitor.enable !== false
-                    onToggled: v => StageCommon.Config.options.background.widgets.systemMonitor.enable = v
+                    onToggled: v => StageCommon.Config.setNestedValue("background.widgets.systemMonitor.enable", v)
                 }
             }
             SettingRow {

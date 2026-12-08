@@ -1,3 +1,11 @@
+ryoku (1.0.1-1-4) trixie; urgency=high
+
+  * Persist desktop visibility and system-monitor switches through the shell settings writer.
+  * Refresh APT indexes from the Hub's manual update check before reporting candidates.
+  * Wrap plugin tabs on narrow settings windows and include pkexec for the APT refresh.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Tue, 08 Dec 2026 00:50:00 +0000
+
 ryoku (1.0.1-1-3) trixie; urgency=high
 
   * Fetch Quickshell 0.3.2 from a commit-pinned GitHub mirror when the upstream archive is unavailable.

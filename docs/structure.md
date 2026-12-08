@@ -5,6 +5,10 @@ Three pillars, one job each. Everything else is documentation or tooling.
 - `ryoku/` the desktop that a user runs.
 - `system/` the machine the desktop runs on.
 - `installation/` how that machine is built.
+- `debian/` Debian source-package metadata, build rules, and install manifests.
+- `debian/packages/` Debian-specific helpers and the native APT repository
+  builder.
+- `debian-port/` install instructions and notes about the Debian adaptations.
 
 The golden rule: **every path has one purpose and appears once.** If you need
 something that already exists, reference it; do not copy it.
@@ -16,8 +20,9 @@ Start with the guide that matches the job:
 - **Install and operate:** [without the Ryoku ISO](install-without-iso.md),
   [hardware requirements](installation-hardware.md), [what is
   preinstalled](preinstalled.md), [updates and rollback](updates.md), [the
-  `ryoku` command](cli.md), [configuration import](config-import.md) and
-  [kernels and CachyOS gaming](kernels.md).
+  `ryoku` command](cli.md), [configuration import](config-import.md),
+  [kernels and CachyOS gaming](kernels.md), and the
+  [Debian install and build guide](../debian-port/INSTALL.md).
 - **Understand the desktop:** [what Ryoku is](ryoku.md), [UI and motion
   rules](ui-ux.md), [bar styles](barstyles.md), [sidebars](sidebars.md),
   [Game Bar](gamebar.md), [launcher](launcher.md), [frame](frame.md),
@@ -30,8 +35,9 @@ Start with the guide that matches the job:
   [compositors](compositors.md), [adding a window
   manager](adding-a-window-manager.md), [Hyprland
   plugins](hyprland-plugins.md), [Rashin](rashin.md), [Rashin in the
-  terminal](rashin-terminal.md), [dictation](dictation.md), and
-  [known issues](known-issues.md).
+  terminal](rashin-terminal.md), [dictation](dictation.md),
+  [known issues](known-issues.md), [Debian compatibility](debian-software-compatibility.md),
+  and the [Debian security review](debian-security-audit.md).
 
 The rest of this page maps those guides to the source tree.
 
@@ -255,6 +261,13 @@ System-level definition installed into the target.
   desktop package set. Per-user config is then copied into `~/.config` by
   `ryoku materialize`, which clobbers Ryoku-owned files and prunes dropped ones
   but never touches user files.
+- The Debian port builds native `.deb` packages from `debian/` and
+  `debian/packages/`, then publishes a signed `trixie` APT repository. Its
+  release workflow separates the package build, protected signing, APT
+  deployment, and GitHub release publication. It targets Debian 13 Trixie
+  `amd64`; it is not a Debian ISO. See
+  [Debian compatibility](debian-software-compatibility.md) and the
+  [Debian install guide](../debian-port/INSTALL.md).
 - It only ever flows **repo to system**. A change starts in the repo, is built
   into a package, and is installed; nothing is harvested back from a live
   machine.
@@ -269,7 +282,9 @@ and the idle policy. Reuse the helper; never re-implement its logic.
 
 The standalone way into an existing system: a curl-able `install.sh` bootstrap
 plus the `ryoku-shell-install` Go TUI. Arch, Void, and Fedora install from their
-signed native Ryoku repositories; Debian remains the source-build path. The
+signed native Ryoku repositories. The standalone installer's Debian adapter
+still builds from source; this repository's recommended Debian path is its
+separate signed `.deb`/APT release, documented in `debian-port/INSTALL.md`. The
 installer backs up config with a generated `restore.sh`, migrates rival shells
 and daemons, installs the desktop set, wires SDDM and qylock, and runs `ryoku
 materialize`. After it runs once the machine updates through `ryoku update` like

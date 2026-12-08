@@ -1,19 +1,22 @@
 import QtQuick
 import "Singletons"
 
-// The tab bar, once. Selection is typography, not a coloured bar: the active
-// plate inverts to bone and its label takes the sheet's // lead, the reference
-// poster's `001 // ABOUT` register. One fixed layout on every page: the lead is
-// a slot reserved on EVERY plate and only inked when active, so selecting a tab
-// never widens it or shoves the tabs beside it sideways.
-Row {
+// The tab bar, once. It wraps when the page is narrow. Selection is typography,
+// not a coloured bar: the active plate inverts to bone and its label takes the
+// sheet's // lead, the reference poster's `001 // ABOUT` register. One fixed
+// layout on every page: the lead is a slot reserved on EVERY plate and only
+// inked when active, so selecting a tab never widens or shoves its neighbors.
+Flow {
     id: tabs
 
     property var options: []        // list of labels
     property string current: ""
     signal chose(string label)
 
+    width: parent ? parent.width : implicitWidth
     spacing: Tokens.s2
+    height: childrenRect.height
+    implicitHeight: childrenRect.height
 
     Repeater {
         model: tabs.options

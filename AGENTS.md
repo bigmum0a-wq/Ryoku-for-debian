@@ -1,9 +1,10 @@
 # Ryoku
 
-A hand-built Linux distribution built on Arch Linux: a Hyprland or niri desktop
-(the Ryoku shell), a guided installer, and the system definition that produces
-both. This repository is the single source of truth. It deploys one way, into a
-live system; live machines are never the source.
+Ryoku is a Linux desktop and distribution source with edition-specific system
+definitions, installers, and native package repositories. This repository
+contains the shared desktop and several distribution ports; the Debian port
+publishes a separate Trixie APT repository from `debian/port`. Source changes
+flow to packaged installs; live machines are deployment targets, not source.
 
 New here? Read these in order, then keep them open while you work:
 
@@ -54,12 +55,12 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
    Comment the *why* when it is not obvious, never the *what*. Delete dead code
    instead of commenting it out. A file that is mostly comments is a smell.
 
-7. **The desktop ships as signed packages.** The Go programs and the QML plugin
-   build from source into the `[ryoku]` pacman repo (`release/packages/`); the
-   installer adds that repo and installs `ryoku-desktop`, and AUR packages
-   install in the post-install step. The live ISO prebuilds only the installer;
-   the installed target has no build toolchain assumptions. See
-   `docs/development.md`.
+7. **The desktop ships as signed packages.** Arch and CachyOS build into the
+   `[ryoku]` pacman repo (`release/packages/`); Void and Fedora use their native
+   XBPS/RPM repos. The Debian port builds `.deb` packages and a signed APT
+   repository from `debian/` and `debian/packages/repo/`. Each release workflow
+   must preserve its package manager's signature checks. See `docs/development.md`
+   and `debian-port/INSTALL.md`.
 
 8. **Every change must reach users.** A dev box runs the checkout; users run
    packages, and `ryoku update` delivers them through `materialize` (the config)
@@ -67,8 +68,11 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
    seeded by the installer; user edits live in the `user_edits` overlay
    (`~/.config/ryoku/user_edits`), never in shipped files, and survive updates. A
    removed or renamed `shell.json` key needs a doctor
-   reconciler, and work reaches users only once `main` fast-forwards. See
-   `docs/updates.md`; `ryoku-dev-verify-delivery` enforces it.
+   reconciler, and work reaches users only after it lands in the relevant
+   delivery branch and signed package release. Debian releases use the
+   `debian/port` branch and matching version tag; the other editions follow
+   their documented channel flow. See `docs/updates.md` and
+   `debian-port/INSTALL.md`.
 
 ## Top-level map
 
@@ -77,6 +81,8 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
 | `ryoku/` | The desktop: app configs, the window-manager seam and its per-compositor configs (Hyprland in Lua, niri in KDL), the shell UI, the lockscreen, brand assets. |
 | `system/` | The machine definition: boot chain, hardware policy, package sets. |
 | `installation/` | How a machine is built: the TUI, the backend installer, the ISO profile. |
+| `debian/`, `debian/packages/` | Debian source packaging, helpers, and signed APT repository build. |
+| `debian-port/` | Debian installation instructions and port notes. |
 | `release/` | Packaging: the desktop PKGBUILDs, the `[ryoku]` repo, the signing keyring. |
 | `docs/` | These guides. |
 | `.githooks/` | The commit/push gates every change must pass. |

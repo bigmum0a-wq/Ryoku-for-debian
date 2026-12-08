@@ -1,89 +1,71 @@
-# Ryoku Port for Debian / Parrot / Kali (`debian/port`)
+# Debian port overview
 
-This document tracks the divergences between the upstream **Ryoku** project (designed for Arch Linux / CachyOS) and the **Ryoku-for-debian** port (tested on Parrot Security 7.4 / Debian 13 Trixie and Kali Linux).  
-It is updated continuously as fixes land ahead of `.deb` releases.
+This page summarizes how the Debian port differs from Ryoku's other system
+editions. The repository README is the user-facing entry point; this page
+records the current package layout and integration boundaries. Release history
+is in [`debian/changelog`](../../debian/changelog), and issues still requiring
+runtime checks are in [`docs/known-issues.md`](../../docs/known-issues.md).
 
----
+## Target and package model
 
-## 1. Major Divergences from Upstream Ryoku
+The current published release is **`1.0.1-1-3`**, targeting Debian 13 (Trixie)
+`amd64`. Parrot OS is the main real-machine test host; use of Debian packaging
+does not establish compatibility with every Debian derivative. The port
+provides the Hyprland session and does not publish a Debian ISO or niri/Wayfire
+packages.
 
-### 1.1 Package Manager and `ryoku-cli`
-- **Arch (`pacman` / AUR) -> Debian (`apt` / `dpkg`)**:
-  - Adapted `ryoku` and `ryoku-host` to query package status via `dpkg`/`apt` instead of `pacman` (commits `7042a3d2e`, `dc73ad65e`, `44171ef98`).
-  - `ryoku doctor` skips Arch/Btrfs/Limine-specific checks (`pacman`, `mkinitcpio`, `snapper`).
+The signed APT index currently has 19 package entries:
 
-### 1.2 Debian Packaging (`.deb` and APT Repository)
-- Builds **7 `.deb` packages** (`v1.1.0-1`, commits `313b5cc61`, `bfb642437`, `107a630a6`):
-  - `ryoku-archive-keyring`
-  - `ryoku-blobs`
-  - `ryoku-cli`
-  - `ryoku-desktop`
-  - `ryoku-desktop-hyprland`
-  - `ryoku-palette-bridge`
-  - `ryoku-shell`
-- Generates a local APT repository via `debian/packages/repo/build-deb-repo.sh`.
+| Package group | Contents |
+|---|---|
+| Ryoku desktop | `ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell`, `ryoku-cli`, `ryoku-blobs`, `ryoku-palette-bridge`, `ryoku-archive-keyring`, `ryoku-starship`, `ryoku-matugen` |
+| Shell runtime | `quickshell` 0.3.2, built against the Trixie builder's Qt ABI |
+| Recording | Six GPU Screen Recorder packages rebuilt against the builder's libraries; its user service is session-gated and is not enabled as a continuous replay buffer |
+| Fingerprint support | `validity-daemon` and its archive keyring, pinned by package version and SHA-256 |
+| Camera compatibility | Debian `v4l2loopback-dkms` 0.15.4-2, imported with a pinned checksum |
 
-### 1.3 Qt / Quickshell Compatibility (`0.3.0`, Qt < 6.11)
-On Debian/Parrot, the packaged Qt6 version is older than Qt 6.11:
-- **QML imports**: stripped the `6.11` version suffix (`import QtQuick 6.11` -> `import QtQuick`) across **112 QML files** under `quickshell/`.
-- **Fallback QML stubs** added in `debian/packages/stubs/`:
-  - `QtQuick/Effects/RectangularShadow.qml`
-  - `Ryoku/Blobs/CavaSpectrumPainter.qml`
-- **Specific QML fixes**:
-  - `shell/modules/sidebar/ControlsBoard.qml` (removed unsupported `acceptedButtons` property).
-  - `shell/modules/stage/StageBackdrop.qml`
-  - `inir/modules/common/widgets/ContextMenu.qml`
-  - `inir/modules/ii/overlay/OverlayWidgetDelegateChooser.qml`
+A package being present does not guarantee that the host hardware exposes the
+feature. In particular, fingerprint-reader model support and GPU recording
+capabilities depend on the device, driver, kernel, and Wayland session.
 
-> **Transitional state (`.deb v1.1.0-1`):** The initial `v1.1.0-1` `.deb` packages still shipped the unpatched files in `/usr/share/ryoku/config/quickshell/`. Until rebuilt `.deb` packages are installed, patched QML files can live in `~/.config/ryoku/user_edits/quickshell/` so `ryoku materialize` does not overwrite them.
+## Main differences from other Ryoku editions
 
----
+| Area | Debian port |
+|---|---|
+| Package management | Native `.deb` packages and APT; the Ryoku CLI uses the Debian host adapter |
+| Repository security | APT `InRelease`, package manifest, and release installer signed by the pinned Ed25519 key; GitHub separates build, signing, deployment, and release publication jobs |
+| Quickshell | Upstream 0.3.2 built locally against the Trixie Qt ABI; source inputs are pinned and checksummed, with a verified mirror fallback |
+| Compositor | Hyprland configuration and session packaging; other compositor variants are not part of this Debian release |
+| Host-specific integration | Debian package dependencies, APT source/keyring setup, XDG application associations, desktop-session gating, and selected Debian/Parrot kernel compatibility packages |
+| Optional dictation | Voxtype is not started or installed by default; model-backed dictation remains an explicit user choice |
 
-## 2. Historical Gaps in `.deb v1.1.0-1` and Workarounds
+## Installation and update paths
 
-| Item | Symptom without fix | Current solution / workaround | Target for v1.2+ / Release |
-|---|---|---|---|
-| **`ryogami`** (`/usr/bin/ryogami`) | `ryogami.service` fails 5 times (`status=203/EXEC`), transparent background, `reload-cover` blocks **45s** then shows `DESKTOP FAILED TO LOAD`. | Binary copied to `~/.local/bin/ryogami` (or `/usr/bin/ryogami`) + overridden `systemd/user/ryogami.service` in `user_edits`. | Bundle `/usr/bin/ryogami` in `ryoku-shell` or `ryoku-desktop`. |
-| **`ryoku-hub`** (`/usr/bin/ryoku-hub`) | Error `Unable to locate executable '/usr/bin/ryoku-hub'` on `ExecStartPost` of `ryoku-shell.service`. | Binary placed in `~/.local/bin/ryoku-hub` + overridden `systemd/user/ryoku-shell.service` in `user_edits`. | Bundle `/usr/bin/ryoku-hub` in `.deb` packages. |
-| **`Material Symbols Rounded` font** | Shell icons render as raw text ligatures (`wifi`, `bluetooth`, `work`, etc.). | Installed `MaterialSymbolsRounded.ttf` into `~/.local/share/fonts/MaterialSymbols/` + `fc-cache`. | Bundle font in a `.deb` package or post-install. |
-| **`Bibata-Modern-Ice` cursor** | Default bitmap cursor in Hyprland. | Extracted archive into `~/.local/share/icons/Bibata-Modern-Ice/`. | Bundle or declare as a dependency. |
-| **`ryoku-bluetooth-reset.service`** | Fails with `Interactive authentication required` on `systemctl restart bluetooth.service` at login. | Service masked at user level (`systemctl --user mask ryoku-bluetooth-reset.service`). | Adapt script or add polkit rule. |
-| **Default Hyprland wallpaper** | Hyprland splash/logo visible when background is transparent. | `misc = { force_default_wallpaper = -1 }` added to `~/.config/hypr/user.lua`. | Enable by default in `hypr/modules/misc.lua`. |
+The recommended fresh-install path is the detached-signature-verified
+`install-online.sh` asset from the
+[GitHub release](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/tag/v1.0.1-1-3).
+It checks the signing-key fingerprint and signed package manifest before APT
+installation. The keyring package then configures the Ryoku `trixie` source for
+future APT transactions.
 
----
+The supported package-update command is `apt update` followed by `apt upgrade`.
+Ryoku's Updates page also performs a guarded APT upgrade and applies desktop
+configuration changes. On Parrot, the system codename is `echo`; the UI's
+trusted-source guard has produced a failure on the user's machine even though
+Parrot has Echo repositories configured. This remains documented as an
+observed issue until verified against that host's current APT index metadata.
 
-## 3. External Software Dependencies
+## Build and release
 
-### 3.1 Packages available via `apt` (Debian / Parrot / Kali)
-These tools are required for screenshots, clipboard, OCR, media controls, audio visualizer, color picker, blue-light filter, and idle management:
-```bash
-sudo apt install -y \
-  grim slurp wl-clipboard tesseract-ocr \
-  playerctl cava hyprpicker hyprsunset hypridle
-```
+Run `sudo bash debian/packages/repo/install-build-deps.sh` on a compatible
+build host, then `bash debian/packages/repo/build-deb-repo.sh`. The helper
+resolves the source package's build dependencies and may add low-priority
+Debian Trixie fallback sources. The build creates the package pool and signed
+APT metadata in `debian/packages/repo/out/`.
 
-### 3.2 Tools installed outside `apt`
-- **`matugen` (`v4.2.0`)**: installed in `~/.local/bin/matugen` (x86_64 binary from `InioX/matugen` GitHub Releases) for dynamic wallpaper color extraction.
-- **Optional (not installed by default)**: `tailscale`, `prowl`, `voxtype`.
-
----
-
-## 4. System Paths
-
-- **Port source repository**: `~/ryoku-debian-port` (branch `debian/port`)
-- **System configuration shipped by `.deb`**: `/usr/share/ryoku/config/`
-- **Materialized user configuration**: `~/.config/` (generated by `ryoku materialize`)
-- **Protected user overrides**: `~/.config/ryoku/user_edits/`
-- **User Hyprland configuration**: `~/.config/hypr/user.lua`
-- **Active animation preset**: `~/.config/ryoku/anim-preset` (presets available in `~/.config/hypr/modules/animations/`)
-- **Wallpapers**: `~/Pictures/Wallpapers/` (images) and `~/Pictures/livewalls/` (`.mp4`/`.webm` videos)
-- **Screen recordings**: `~/Videos/Recordings/`
-
----
-
-## 5. Roadmap (Next Steps)
-
-- [ ] Rebuild `.deb` packages including `ryogami`, `ryoku-hub`, and QML compatibility fixes (`QtQuick` without `6.11`, `ControlsBoard.qml`, etc.) directly in `/usr/share/ryoku/config/`.
-- [ ] Declare `apt` dependencies (`grim`, `slurp`, `wl-clipboard`, `tesseract-ocr`, `playerctl`, `cava`, `hyprpicker`, `hyprsunset`, `hypridle`) in `debian/control`.
-- [ ] Bundle `MaterialSymbolsRounded.ttf`, `Bibata-Modern-Ice`, and `matugen` in the packaging or unified install script.
-- [ ] Publish `.deb` packages and APT repository on **GitHub Releases** of `bigmum0a-wq/Ryoku-for-debian`.
+Maintainers publish through `debian/packages/repo/publish-release.sh` after
+updating `debian/changelog`. The tag must be new and match that version. The
+release workflow runs security and script checks, creates unsigned staging
+output, signs it in the protected signing job, deploys APT to GitHub Pages, and
+publishes signed release assets. See the
+[install and build guide](../INSTALL.md) for commands and archive verification.

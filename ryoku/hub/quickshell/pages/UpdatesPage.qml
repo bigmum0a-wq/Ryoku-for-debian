@@ -83,6 +83,22 @@ Item {
 
     Process { id: saveInterval }
 
+    // APT status comes from local package indexes. Refresh them before a
+    // manual check so old repository versions are not shown as current offers.
+    Process {
+        id: aptRefresh
+        command: ["/usr/bin/pkexec", "/usr/bin/apt-get", "update"]
+        stderr: StdioCollector { id: aptRefreshErr }
+        onExited: (code) => {
+            if (code === 0) {
+                Updates.check();
+            } else {
+                pg.actionError = aptRefreshErr.text.trim()
+                    || I18n.tr("The update could not start.");
+            }
+        }
+    }
+
     property string notificationScope: "ryoku"
     property bool notificationTouched: false
     property bool notificationSavePending: false
@@ -1367,9 +1383,13 @@ Item {
             Btn {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pg.phase === "idle" && !pg.starting
-                armed: !Updates.checking
-                text: Updates.checking ? I18n.tr("CHECKING…") : I18n.tr("CHECK AGAIN")
-                onAct: Updates.check()
+                armed: !Updates.checking && !aptRefresh.running
+                text: Updates.checking || aptRefresh.running ? I18n.tr("CHECKING…") : I18n.tr("CHECK AGAIN")
+                onAct: {
+                    pg.actionError = "";
+                    if (pg.aptHost) aptRefresh.running = true;
+                    else Updates.check();
+                }
             }
             Row {
                 anchors.verticalCenter: parent.verticalCenter

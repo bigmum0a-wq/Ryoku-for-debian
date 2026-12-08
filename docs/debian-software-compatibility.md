@@ -1,104 +1,65 @@
 # Debian software compatibility
 
-This port targets **Debian 13 (Trixie), amd64**, and uses APT and dpkg. APT
-resolves packages from Debian repositories; dpkg installs and removes local
-`.deb` packages. Pacman is a separate package manager used by Arch Linux. It is
-not a kernel component, and installing Pacman on Debian does not make Arch
-packages compatible with Debian or safe to mix into APT-managed paths.
+The native Ryoku APT repository targets **Debian 13 (Trixie), `amd64`**. APT
+installs and updates `.deb` packages using Debian dependency metadata. A Debian
+base alone does not make a different distribution, release, kernel, or Qt ABI
+compatible.
 
-## GPU Screen Recorder
+## Supported scope
 
-The GPU Screen Recorder package is not available in Debian 13's stable APT
-repositories. Ryoku's Recording settings therefore offer the Flathub option on
-Debian 13 and newer, amd64 systems. The installation is explicit: the user
-chooses the button, confirms system package installation in a terminal, and
-Flatpak installs the application system-wide. System-wide scope is required by
-the upstream project for Intel and AMD monitor capture. Ryoku calls the native
-binary when present and otherwise calls the Flatpak command-line binary.
+- Debian 13 Trixie is the package target.
+- Parrot OS is the primary Debian-derived real-machine test host. The release
+  includes selected packages needed for its kernel and devices, but other
+  Parrot versions still require validation.
+- Debian 12 and older, Ubuntu, other architectures, and niri/Wayfire sessions
+  are outside the supported package target.
+- Do not add the Debian Trixie suite to Ubuntu or another distribution to
+  resolve a missing dependency. Use that distribution's own packages or wait
+  for a validated Ryoku package set.
 
-The install action adds Flatpak from Debian, registers the Flathub system
-remote, and installs `com.dec05eba.gpu_screen_recorder`. It does not add an
-unrelated APT repository. After installation, Ryoku probes the available
-encoders; the Recording controls stay unavailable if the current GPU driver,
-session, or Flatpak permissions do not expose a supported encoder. The local
-Ryoku integration must still be exercised in a Debian 13 session before this
-route is called verified or included in a published release.
+## Quickshell and Qt
 
-Other choices are to build GPU Screen Recorder from its upstream source or to
-use a third-party package. A source build requires maintaining its build
-dependencies and update path. Third-party packages are not treated as supported
-by this port unless their source, Debian release compatibility, and maintenance
-are documented. Do not install an Arch package or add an Arch repository to
-Debian.
+Ryoku ships Quickshell **`0.3.2-1+ryoku3`** instead of relying on the host's
+Quickshell version. It is built from upstream 0.3.2 source against the Qt
+libraries on the Debian Trixie build host. The source archive is pinned and
+verified by SHA-256; a commit-pinned GitHub mirror and the official upstream
+archive have separate expected checksums. The generated package dependencies
+bind it to the Qt ABI used at build time, so it is not a general Quickshell
+binary for arbitrary Debian-family releases.
 
-## Hyprland titlebar controls
+## Screen recording
 
-Hyprbars supplies Ryoku's close, stash, and resize controls. Hyprland plugins
-are tied to the exact installed compositor ABI, so the generic APT package must
-not copy a `.so` built on the release machine. The Ryoku Hyprland package
-provides the build tools and libraries; on the first Ryoku session,
-`ryoku-hyprbars-init` asks the Hub to build Hyprbars against that machine's
-installed Hyprland headers. Application-drawn titlebar controls remain
-suppressed so Ryoku's controls are the only ones shown. If the build cannot
-find matching headers or fails, details are written to
-`~/.cache/ryoku/hyprbars-build.log`; the Hub's Plugins > Title bars page can
-retry the build. Debian Trixie is the package target. Ubuntu still needs
-validation against its specific Hyprland package and development headers.
+The repository includes **GPU Screen Recorder `5.13.8-2+ryoku2`** rebuilt from
+Debian's source package against the target build libraries. This avoids using
+runtime libraries newer than the Trixie target. The user service is guarded by
+the Ryoku session environment and is not enabled as an always-on replay buffer.
+Recording controls still depend on a supported GPU encoder, driver, portal, and
+session; package installation alone cannot guarantee capture support.
 
-## Ubuntu and Debian packages
+## Fingerprint readers
 
-Ubuntu derives from Debian but has its own releases, package versions, patches,
-and dependency graph. During the previous Ubuntu installation attempt, the two
-missing core packages were **Quickshell** and **Hyprsunset**. They were obtained
-from Debian package repositories because they were not available in the
-Ubuntu repositories configured for that test. This is a record of that
-specific experiment, not a claim that Debian packages are generally compatible
-with Ubuntu.
+The signed Ryoku package index includes `validity-daemon` and the
+`validity-rs-archive-keyring` package at pinned versions and checksums. This
+provides the Validity-RS software path used by supported readers. It does not
+cover every fingerprint sensor, and the fail-closed helper does not clone and
+run mutable upstream source as root. Reader detection and enrollment must be
+verified on the target hardware.
 
-Starting with Ryoku package version `1.2.4-8-6`, the signed Ryoku APT pool
-includes Quickshell `0.3.2-1+ryoku1`, built against the Qt ABI in the
-Debian Trixie builder. This replaces the host repository's Quickshell 0.3.0
-for Ryoku installs and includes the upstream IPC-handler teardown fix. The
-package's generated Qt dependencies prevent APT from installing it where that
-Qt ABI is unavailable. Hyprsunset remains a host-distribution dependency; on
-Debian 13 it is available in the official
-[`trixie-backports`](https://packages.debian.org/trixie-backports/hyprsunset)
-archive. Do not substitute Debian backports instructions for Ubuntu package
-sources.
+## Hyprland plugins and desktop integration
 
-On **Ubuntu** (where Debian `trixie-backports` must not be added), those
-dependencies were tested via Ubuntu PPAs before installing Ryoku:
-
-```bash
-sudo add-apt-repository ppa:avengemedia/danklinux
-sudo add-apt-repository ppa:cppiber/hyprland
-sudo apt update
-apt-cache policy quickshell hyprsunset
-sudo apt-get -s install quickshell hyprsunset
-```
-
-Do not add the complete Debian Trixie suite to Ubuntu's normal APT sources.
-APT can otherwise select Debian libraries or upgrades that replace Ubuntu
-packages and leave the system in a mixed state. Prefer Ubuntu's own package,
-Flatpak where the upstream supports it, or a standalone `.deb` whose declared
-dependencies are satisfied by that specific Ubuntu release. Installing an
-individual Debian `.deb` with APT is not the same as adding Debian's repository,
-and still requires checking its dependencies and minimum system-library
-versions.
-
-Until a defined Ubuntu release and package set have been validated, the Ryoku
-Debian port's supported target remains Debian 13 Trixie amd64. Documentation
-must name the distribution, release, architecture, package source, and test
-status instead of describing a system only as "Debian-based". For the Ubuntu
-experiment, record the Ubuntu release and the exact Quickshell and Hyprsunset
-versions that were installed before describing it in a GitHub release note.
+Hyprland plugins are ABI-sensitive. Ryoku does not distribute a generic
+Hyprland plugin binary built on an unrelated release machine; any plugin that
+needs local headers must use the host-compatible build path supplied by the
+port. Dolphin, KDE file-association handlers, file-sharing integrations, and
+XDG application defaults are packaged as desktop dependencies and config, but
+behavior can still be affected by a user's higher-priority MIME settings or
+missing handlers. See [known issues](known-issues.md) for behavior that still
+needs a real-session check. The Hub's manual APT refresh uses `pkexec` to
+request authorization; the desktop package declares it as a runtime dependency.
 
 ## Voxtype
 
-Voxtype's upstream `.deb` supports Debian Trixie and newer, with PipeWire or
-PulseAudio. It is distributed as an upstream release package rather than a
-package from Debian stable. The current Ryoku Debian integration does not yet
-provide an automatic verified installation path for that external `.deb`;
-therefore its Dictation page must not claim the package is available through
-Debian APT or Pacman. See the [upstream Debian requirements](https://voxtype.io/docs/)
-before installing it manually.
+Voxtype is not part of the default Debian install and does not start with the
+Ryoku session. It remains an explicit dictation choice. Model download, GPU
+acceleration, and transcription performance depend on the user's selection and
+hardware; the Debian desktop does not promise a ready-to-run model by default.

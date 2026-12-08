@@ -1,85 +1,117 @@
-# Ryoku for Debian — Reinstallation & Dependencies Guide
+# Install and build Ryoku for Debian
 
-This guide explains how to cleanly install or reinstall **Ryoku Desktop** on a fresh **Debian 13 (Trixie)** or Debian-based (`amd64`) system.
+This guide covers the signed Debian APT release, offline release archives, and
+building the repository from source. The current release is `1.0.1-1-3`.
 
----
+## Supported systems
 
-## Method 1 — Full Online Installation (via APT Repository)
+- Debian 13 (Trixie), `amd64`.
+- Parrot OS is the primary Debian-derived test host. Other derivatives are not
+  assumed compatible without checking their package versions, kernel, APT
+  suite, and Hyprland packages.
+- The Debian package set provides the Hyprland session. It is not an ISO and
+  does not support Debian 12, Ubuntu, ARM, niri, or Wayfire as a packaged
+  desktop target.
 
-### Quick option (automated script)
+## Install from the signed GitHub release
+
+Download the installer and detached signature from the same
+[GitHub release](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/tag/v1.0.1-1-3),
+then run the saved script:
+
 ```bash
-git clone https://github.com/bigmum0a-wq/Ryoku-for-debian.git
-cd Ryoku-for-debian
-bash debian-port/install-deps.sh
+release='https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/download/v1.0.1-1-3'
+curl -fLO "$release/install-online.sh"
+curl -fLO "$release/install-online.sh.asc"
+chmod 755 install-online.sh
+./install-online.sh
 ```
 
-### Manual option (3 commands without cloning the repository)
+The installer fetches the release keyring, verifies the installer and the
+signed package manifest against the pinned fingerprint
+`B52B1647EDDCDD6B8801697B13CE090A4EE44ADB`, checks each package version and
+SHA-256, then asks APT to install the verified packages. It materializes the
+Ryoku configuration after installation and installs the signed `trixie` APT
+source through the keyring package. Do not pipe the installer directly into a
+shell.
+
+Sign out and select **Ryoku (Hyprland)** in the display manager. Press
+**Super + comma** to open Ryoku Settings. For future package updates:
+
 ```bash
-curl -fsSL https://bigmum0a-wq.github.io/Ryoku-for-debian/ryoku-debian-release.pub.asc \
-  | sudo gpg --yes --dearmor -o /usr/share/keyrings/ryoku-archive-keyring.gpg
-sudo chmod 644 /usr/share/keyrings/ryoku-archive-keyring.gpg
-
-echo "deb [signed-by=/usr/share/keyrings/ryoku-archive-keyring.gpg] https://bigmum0a-wq.github.io/Ryoku-for-debian/apt trixie main" \
-  | sudo tee /etc/apt/sources.list.d/ryoku.list >/dev/null
-sudo chmod 644 /etc/apt/sources.list.d/ryoku.list
-
-sudo apt-get update && sudo apt-get install -y ryoku-desktop
-ryoku materialize
+sudo apt update
+sudo apt upgrade
 ```
 
-> Once `ryoku-archive-keyring` is installed, `/etc/apt/sources.list.d/ryoku.sources` is configured automatically; you can remove `/etc/apt/sources.list.d/ryoku.list` to avoid duplicate entries during `apt update`.
+The Ryoku Hub's Updates page also runs the Ryoku update flow, including
+configuration materialization and desktop reload. On Parrot, the host release
+codename is `echo` while the Ryoku APT suite is `trixie`; the updater checks for
+a trusted APT index matching the host codename before a system upgrade. See
+[known issues](../docs/known-issues.md) if that guard reports that no trusted
+source publishes the host release.
 
----
+## Install from an offline release archive
 
-## Method 2 — Offline Reinstallation (USB Drive / `.tar.gz` Archive)
+This path needs Debian package lists already available on the target so APT can
+resolve system dependencies. From the release assets, download:
 
-1. Download `ryoku-deb-repo-<version>.tar.gz` from [GitHub Releases](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases).
-2. Install system dependencies (if you have internet access for Debian APT only, or from a local mirror):
-   ```bash
-   bash debian-port/install-deps.sh --deps-only
-   ```
-3. Extract and install the 7 `.deb` packages:
-   ```bash
-   tar -xzf ryoku-deb-repo-*.tar.gz
-   sudo dpkg -i out/pool/main/r/ryoku/ryoku-archive-keyring_*.deb
-   sudo apt-get update || true
-   sudo apt-get install -y out/pool/main/r/ryoku/*.deb
-   ryoku materialize
-   ```
+- `ryoku-deb-repo-1.0.1-1-3.tar.gz`
+- `ryoku-deb-repo-1.0.1-1-3.sha256` and its `.asc` signature
+- `ryoku-debian-release.pub.asc`
 
----
+Check the public key fingerprint before trusting it, verify the detached
+signature, then verify the archive checksum:
 
-## Method 3 — Build `.deb` Packages from Source
+```bash
+gpg --show-keys --with-fingerprint ryoku-debian-release.pub.asc
+# Confirm fingerprint B52B 1647 EDDC DD6B 8801 697B 13CE 090A 4EE4 4ADB.
+gpg --import ryoku-debian-release.pub.asc
+gpg --verify \
+  ryoku-deb-repo-1.0.1-1-3.sha256.asc \
+  ryoku-deb-repo-1.0.1-1-3.sha256
+sha256sum --check ryoku-deb-repo-1.0.1-1-3.sha256
+tar -xzf ryoku-deb-repo-1.0.1-1-3.tar.gz
+sudo apt install ./out/pool/main/r/ryoku/*.deb
+```
 
-1. Install build dependencies:
-   ```bash
-   bash debian-port/install-deps.sh --build
-   ```
-   *(Make sure **Go 1.26+** is installed in your `PATH` to compile `ryoku-shell` and `ryoku-hub`.)*
-2. Build the full APT repository:
-   ```bash
-   umask 0022
-   bash debian/packages/repo/build-deb-repo.sh
-   ```
-   Generated packages will be placed in `debian/packages/repo/out/`.
+Run `ryoku materialize` as the desktop user if the installer did not do so.
+The release archive also contains split parts and their signed checksum list;
+the complete archive is included for convenience.
 
----
+## Build the APT repository from source
 
-## System Dependencies List
+Use a Debian Trixie or compatible `amd64` build host. First install the full
+source `Build-Depends`, then build:
 
-- **Compositor & Shell:** `hyprland`, `quickshell`, `qml6-module-qtquick3d`
-- **Portals & D-Bus Session:** `xdg-desktop-portal`, `xdg-desktop-portal-gtk`, `xdg-desktop-portal-hyprland`, `dbus-user-session`, `gnome-keyring`, `libsecret-1-0`
-- **Audio, Video & Capture:** `pipewire`, `wireplumber`, `playerctl`, `cava`, `ffmpeg`, `mpv`, `grim`, `slurp`, `wl-clipboard`, `tesseract-ocr`
-- **Hyprland Tools & Theming:** `hyprpicker`, `hyprsunset`, `hypridle`, `qt6ct`, `papirus-icon-theme`
-- **Ryoku Script Utilities:** `python3`, `jq`, `socat`, `x11-xserver-utils` (`xhost`), `libglib2.0-bin` (`gsettings`)
+```bash
+sudo bash debian/packages/repo/install-build-deps.sh
+bash debian/packages/repo/build-deb-repo.sh
+```
 
----
+The dependency helper may add Debian Trixie and Trixie Backports as low-priority
+fallback sources in `/etc/apt/sources.list.d/ryoku-debian-build.sources` and
+create `/etc/apt/preferences.d/ryoku-debian-fallback`. Review these files if
+you later remove the build toolchain. Host packages remain preferred, including
+version-matched GBM and PipeWire development headers.
 
-## Post-Installation
+The build reads its Ryoku package version from `debian/changelog`, stages its
+output, rebuilds pinned Quickshell 0.3.2 against the build host's Qt ABI, builds
+the Ryoku and bundled third-party packages, indexes the APT repository, and
+signs it with the pinned release key. It writes to
+`debian/packages/repo/out/` only when the build completes. The private signing
+key must match the public fingerprint above. Unsigned staging output created
+for CI must never be published or installed as a release.
 
-1. Log out and select the **Hyprland** session on your display manager (SDDM/GDM/LightDM).
-2. Useful shortcuts:
-   - **`Super + ,`**: Open settings (**Ryoku Hub**)
-   - **`Super + H`**: Stash the active window into the corner stack (`winstash`)
-   - **`Super + Shift + H`** (or click the stack): Expand stashed windows in concentric arcs
-   - **Long press & drag** on the stack: Move the stack anywhere on screen
+Quickshell source is pinned to a commit in the GitHub mirror; the official
+upstream archive is a checksum-verified fallback. These archives contain the
+same upstream 0.3.2 source tree. Local changes to the Ryoku desktop live in
+this repository and are built into its Debian packages.
+
+## Publish a release (maintainers)
+
+A release tag must match the first version in `debian/changelog`. The
+`debian/packages/repo/publish-release.sh` helper pushes the `debian/port` branch
+and a new version tag atomically. GitHub Actions then runs ShellCheck, CodeQL,
+and Trivy, builds unsigned packages, signs in the protected signing job,
+deploys the signed APT repository, and publishes the GitHub release. Never
+reuse or move an existing version tag.

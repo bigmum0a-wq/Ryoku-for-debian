@@ -6,9 +6,10 @@ Arch-based hosts install signed packages from `[ryoku]`. Void and Fedora are
 experimental editions in 1.0. Void installs the same desktop package set from
 the signed Ryoku XBPS repository, with niri, runit, elogind and Turnstile.
 Fedora installs the packaged desktop from the signed Ryoku RPM repository and
-restricted dependency COPRs. Debian remains the source-build path: its package
-manager supplies the runtime and build dependencies, and the installer fetches
-the pinned fonts and cursor theme its archive does not carry.
+restricted dependency COPRs. This standalone installer's Debian adapter still
+uses a source-build path. The Ryoku-for-Debian project has a separate native
+`.deb`/APT release, which is the recommended Debian install route; see
+[`debian-port/INSTALL.md`](../debian-port/INSTALL.md).
 
 The Void edition is niri-only because Hyprland needs GCC 15 and Void ships GCC
 14. Wayfire, Zen Browser, LocalSend, Voxtype, asusctl, adw-gtk-theme, and GPU
@@ -121,15 +122,18 @@ terminal language:
    the Void package lanes and installs the signed desktop packages. Fedora
    verifies and imports the RPM release key, writes the channel and restricted
    COPR repository files, then installs the signed desktop and selected
-   compositor packages with the translated choices. Debian installs distro
-   dependencies, fetches the pinned fonts and cursor, then builds the desktop
-   from the payload. Every path backs up existing configs, wires SDDM/qylock
+   compositor packages with the translated choices. The standalone Debian
+   adapter installs distro dependencies, fetches its pinned fonts and cursor,
+   then builds the desktop from the payload; this is separate from the native
+   APT port. Every path backs up existing configs, wires SDDM/qylock
    and networking, materializes the selected compositor config, applies the
    application roles, runs `ryoku doctor`, and verifies the result.
 
 Afterwards Arch, Void and Fedora machines update from their signed Ryoku
-package repositories. Debian source builds can rerun the installer at a newer
-payload ref; `ryoku doctor` remains the common health and repair path.
+package repositories. The standalone Debian source build can rerun the
+installer at a newer payload ref; native APT installs update through the
+Ryoku-for-Debian repository. `ryoku doctor` remains the common health and
+repair path.
 
 The browser and file-manager choices set their XDG defaults and the
 `desktop.apps.browser` and `desktop.apps.files` roles. Packages omitted by any
