@@ -269,6 +269,9 @@ EOF
   # default text/code editor in the MIME map, including specialized text types.
   install -Dm644 "$_repo/ryoku/apps/nvim/ryoku-nvim.desktop" \
     "$pkgdir/usr/share/applications/ryoku-nvim.desktop"
+  # Open AppImages through their embedded runtime instead of an unrelated MIME handler.
+  install -Dm644 "$_repo/ryoku/apps/tools/ryoku-appimage.desktop" \
+    "$pkgdir/usr/share/applications/ryoku-appimage.desktop"
   # Compress video / Install app: launcher-searchable tools that open a
   # multi-file picker and run the stash compress/install helpers on the pick.
   install -Dm644 "$_repo/ryoku/apps/tools/compress-video.desktop" \
