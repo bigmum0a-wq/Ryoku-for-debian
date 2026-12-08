@@ -1,89 +1,62 @@
-# Ryoku Port for Debian / Parrot / Kali (`debian/port`)
+# Debian port status
 
-This document tracks the divergences between the upstream **Ryoku** project (designed for Arch Linux / CachyOS) and the **Ryoku-for-debian** port (tested on Parrot Security 7.4 / Debian 13 Trixie and Kali Linux).  
-It is updated continuously as fixes land ahead of `.deb` releases.
+This document records the current behavior of the Debian package port. It is
+not a roadmap; use Git history and `debian/changelog` for completed changes.
 
----
+## Target
 
-## 1. Major Divergences from Upstream Ryoku
+- Debian 13 (Trixie), amd64, is the supported package target.
+- Parrot OS has been used for real-machine testing. Its repositories and
+  package versions remain distribution-specific.
+- Ubuntu has a partial dependency test only. It is not a supported target; see
+  [Debian software compatibility](../../docs/debian-software-compatibility.md).
+- This port packages the Hyprland session and does not produce a Debian ISO.
 
-### 1.1 Package Manager and `ryoku-cli`
-- **Arch (`pacman` / AUR) -> Debian (`apt` / `dpkg`)**:
-  - Adapted `ryoku` and `ryoku-host` to query package status via `dpkg`/`apt` instead of `pacman` (commits `7042a3d2e`, `dc73ad65e`, `44171ef98`).
-  - `ryoku doctor` skips Arch/Btrfs/Limine-specific checks (`pacman`, `mkinitcpio`, `snapper`).
+## Package and update model
 
-### 1.2 Debian Packaging (`.deb` and APT Repository)
-- Builds **7 `.deb` packages** (`v1.1.0-1`, commits `313b5cc61`, `bfb642437`, `107a630a6`):
-  - `ryoku-archive-keyring`
-  - `ryoku-blobs`
-  - `ryoku-cli`
-  - `ryoku-desktop`
-  - `ryoku-desktop-hyprland`
-  - `ryoku-palette-bridge`
-  - `ryoku-shell`
-- Generates a local APT repository via `debian/packages/repo/build-deb-repo.sh`.
+The release workflow builds the Ryoku `.deb` packages, signs the APT metadata
+and package manifest, deploys the repository, then publishes the GitHub release.
+The latest published release is listed on
+[GitHub Releases](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases).
+`debian/changelog` may be ahead of that published version while a release is
+being prepared.
 
-### 1.3 Qt / Quickshell Compatibility (`0.3.0`, Qt < 6.11)
-On Debian/Parrot, the packaged Qt6 version is older than Qt 6.11:
-- **QML imports**: stripped the `6.11` version suffix (`import QtQuick 6.11` -> `import QtQuick`) across **112 QML files** under `quickshell/`.
-- **Fallback QML stubs** added in `debian/packages/stubs/`:
-  - `QtQuick/Effects/RectangularShadow.qml`
-  - `Ryoku/Blobs/CavaSpectrumPainter.qml`
-- **Specific QML fixes**:
-  - `shell/modules/sidebar/ControlsBoard.qml` (removed unsupported `acceptedButtons` property).
-  - `shell/modules/stage/StageBackdrop.qml`
-  - `inir/modules/common/widgets/ContextMenu.qml`
-  - `inir/modules/ii/overlay/OverlayWidgetDelegateChooser.qml`
+The Debian release workflow remains active in this fork. Arch, CachyOS, Void,
+and Fedora publication jobs are restricted to the upstream
+`Ryoku-dev/ryoku` repository.
 
-> **Transitional state (`.deb v1.1.0-1`):** The initial `v1.1.0-1` `.deb` packages still shipped the unpatched files in `/usr/share/ryoku/config/quickshell/`. Until rebuilt `.deb` packages are installed, patched QML files can live in `~/.config/ryoku/user_edits/quickshell/` so `ryoku materialize` does not overwrite them.
+Quickshell is built from the pinned 0.3.2 source and included in the signed
+Ryoku package set. It is compiled against the Qt ABI provided by the Debian
+Trixie build environment. A Quickshell binary built for another distribution
+or Qt ABI is not interchangeable.
 
----
+APT resolves the remaining runtime dependencies from the host's configured
+repositories. In particular, Hyprsunset is not in Debian 13's stable archive;
+Debian installs must have `trixie-backports` enabled. The Ryoku repository does
+not replace Debian's runtime repositories.
 
-## 2. Historical Gaps in `.deb v1.1.0-1` and Workarounds
+## Session and plugin integration
 
-| Item | Symptom without fix | Current solution / workaround | Target for v1.2+ / Release |
-|---|---|---|---|
-| **`ryogami`** (`/usr/bin/ryogami`) | `ryogami.service` fails 5 times (`status=203/EXEC`), transparent background, `reload-cover` blocks **45s** then shows `DESKTOP FAILED TO LOAD`. | Binary copied to `~/.local/bin/ryogami` (or `/usr/bin/ryogami`) + overridden `systemd/user/ryogami.service` in `user_edits`. | Bundle `/usr/bin/ryogami` in `ryoku-shell` or `ryoku-desktop`. |
-| **`ryoku-hub`** (`/usr/bin/ryoku-hub`) | Error `Unable to locate executable '/usr/bin/ryoku-hub'` on `ExecStartPost` of `ryoku-shell.service`. | Binary placed in `~/.local/bin/ryoku-hub` + overridden `systemd/user/ryoku-shell.service` in `user_edits`. | Bundle `/usr/bin/ryoku-hub` in `.deb` packages. |
-| **`Material Symbols Rounded` font** | Shell icons render as raw text ligatures (`wifi`, `bluetooth`, `work`, etc.). | Installed `MaterialSymbolsRounded.ttf` into `~/.local/share/fonts/MaterialSymbols/` + `fc-cache`. | Bundle font in a `.deb` package or post-install. |
-| **`Bibata-Modern-Ice` cursor** | Default bitmap cursor in Hyprland. | Extracted archive into `~/.local/share/icons/Bibata-Modern-Ice/`. | Bundle or declare as a dependency. |
-| **`ryoku-bluetooth-reset.service`** | Fails with `Interactive authentication required` on `systemctl restart bluetooth.service` at login. | Service masked at user level (`systemctl --user mask ryoku-bluetooth-reset.service`). | Adapt script or add polkit rule. |
-| **Default Hyprland wallpaper** | Hyprland splash/logo visible when background is transparent. | `misc = { force_default_wallpaper = -1 }` added to `~/.config/hypr/user.lua`. | Enable by default in `hypr/modules/misc.lua`. |
+Hyprland plugins are built for the host compositor ABI. The package must not
+ship a plugin `.so` compiled on a different machine or release. The Debian
+Hyprland setup builds Hyprbars locally against the installed Hyprland headers;
+diagnostics are recorded in `~/.cache/ryoku/hyprbars-build.log`.
 
----
+Ryoku packages and their user services are managed through APT and systemd.
+System-wide application packages remain installed independently of the
+currently selected desktop session. Session-specific Ryoku services must use
+the Ryoku session guard rather than being described as globally disabled or
+removed whenever the user switches to another desktop.
 
-## 3. External Software Dependencies
+## Ubuntu test record
 
-### 3.1 Packages available via `apt` (Debian / Parrot / Kali)
-These tools are required for screenshots, clipboard, OCR, media controls, audio visualizer, color picker, blue-light filter, and idle management:
-```bash
-sudo apt install -y \
-  grim slurp wl-clipboard tesseract-ocr \
-  playerctl cava hyprpicker hyprsunset hypridle
-```
+The partial Ubuntu attempt found Quickshell and Hyprsunset missing from the
+Ubuntu package sources configured for that test. Existing notes differ on
+whether the workaround used Ubuntu PPAs or individual Debian packages; the
+Ubuntu release and exact package versions were not captured. No Ubuntu install
+path is considered verified, and adding the Debian Trixie suite to Ubuntu is
+not a supported workaround.
 
-### 3.2 Tools installed outside `apt`
-- **`matugen` (`v4.2.0`)**: installed in `~/.local/bin/matugen` (x86_64 binary from `InioX/matugen` GitHub Releases) for dynamic wallpaper color extraction.
-- **Optional (not installed by default)**: `tailscale`, `prowl`, `voxtype`.
-
----
-
-## 4. System Paths
-
-- **Port source repository**: `~/ryoku-debian-port` (branch `debian/port`)
-- **System configuration shipped by `.deb`**: `/usr/share/ryoku/config/`
-- **Materialized user configuration**: `~/.config/` (generated by `ryoku materialize`)
-- **Protected user overrides**: `~/.config/ryoku/user_edits/`
-- **User Hyprland configuration**: `~/.config/hypr/user.lua`
-- **Active animation preset**: `~/.config/ryoku/anim-preset` (presets available in `~/.config/hypr/modules/animations/`)
-- **Wallpapers**: `~/Pictures/Wallpapers/` (images) and `~/Pictures/livewalls/` (`.mp4`/`.webm` videos)
-- **Screen recordings**: `~/Videos/Recordings/`
-
----
-
-## 5. Roadmap (Next Steps)
-
-- [ ] Rebuild `.deb` packages including `ryogami`, `ryoku-hub`, and QML compatibility fixes (`QtQuick` without `6.11`, `ControlsBoard.qml`, etc.) directly in `/usr/share/ryoku/config/`.
-- [ ] Declare `apt` dependencies (`grim`, `slurp`, `wl-clipboard`, `tesseract-ocr`, `playerctl`, `cava`, `hyprpicker`, `hyprsunset`, `hypridle`) in `debian/control`.
-- [ ] Bundle `MaterialSymbolsRounded.ttf`, `Bibata-Modern-Ice`, and `matugen` in the packaging or unified install script.
-- [ ] Publish `.deb` packages and APT repository on **GitHub Releases** of `bigmum0a-wq/Ryoku-for-debian`.
+When a complete Ubuntu validation is performed, record the Ubuntu release,
+architecture, exact package versions, repository origins, and whether a full
+Ryoku session was tested before changing this status.

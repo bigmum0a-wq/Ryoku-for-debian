@@ -48,12 +48,12 @@ validation against its specific Hyprland package and development headers.
 ## Ubuntu and Debian packages
 
 Ubuntu derives from Debian but has its own releases, package versions, patches,
-and dependency graph. During the previous Ubuntu installation attempt, the two
-missing core packages were **Quickshell** and **Hyprsunset**. They were obtained
-from Debian package repositories because they were not available in the
-Ubuntu repositories configured for that test. This is a record of that
-specific experiment, not a claim that Debian packages are generally compatible
-with Ubuntu.
+and dependency graph. A partial Ubuntu installation attempt found two missing
+packages in the configured Ubuntu sources: **Quickshell** and **Hyprsunset**.
+The maintainer recalls retrieving Debian packages for them; an earlier note in
+this repository instead recorded Ubuntu PPAs. The Ubuntu release, exact
+package versions, and source used for the successful step are not preserved, so
+neither route is documented here as a verified installation procedure.
 
 Starting with Ryoku package version `1.2.4-8-6`, the signed Ryoku APT pool
 includes Quickshell `0.3.2-1+ryoku1`, built against the Qt ABI in the
@@ -66,32 +66,23 @@ Debian 13 it is available in the official
 archive. Do not substitute Debian backports instructions for Ubuntu package
 sources.
 
-On **Ubuntu** (where Debian `trixie-backports` must not be added), those
-dependencies were tested via Ubuntu PPAs before installing Ryoku:
+Do not add the complete Debian Trixie suite or Trixie Backports to Ubuntu's
+normal APT sources. APT can otherwise select Debian libraries or upgrades that
+replace Ubuntu packages and leave the system in a mixed state. Installing an
+individual Debian `.deb` with APT still requires checking its dependencies and
+minimum system-library versions; it is not a general compatibility method.
+Ubuntu remains a partial, unsupported test until the exact release, package
+origins, and complete Ryoku session are recorded.
 
-```bash
-sudo add-apt-repository ppa:avengemedia/danklinux
-sudo add-apt-repository ppa:cppiber/hyprland
-sudo apt update
-apt-cache policy quickshell hyprsunset
-sudo apt-get -s install quickshell hyprsunset
-```
+The legacy `debian-port/install-deps.sh` attempts to install Quickshell and
+Hyprsunset before configuring the Ryoku source and is not the recommended
+quick-install path. Use the signed `install-online.sh` asset from a published
+release. Debian 13 installs must have the official `trixie-backports` source
+enabled for Hyprsunset; Quickshell is included in the signed Ryoku package set.
 
-Do not add the complete Debian Trixie suite to Ubuntu's normal APT sources.
-APT can otherwise select Debian libraries or upgrades that replace Ubuntu
-packages and leave the system in a mixed state. Prefer Ubuntu's own package,
-Flatpak where the upstream supports it, or a standalone `.deb` whose declared
-dependencies are satisfied by that specific Ubuntu release. Installing an
-individual Debian `.deb` with APT is not the same as adding Debian's repository,
-and still requires checking its dependencies and minimum system-library
-versions.
-
-Until a defined Ubuntu release and package set have been validated, the Ryoku
-Debian port's supported target remains Debian 13 Trixie amd64. Documentation
-must name the distribution, release, architecture, package source, and test
-status instead of describing a system only as "Debian-based". For the Ubuntu
-experiment, record the Ubuntu release and the exact Quickshell and Hyprsunset
-versions that were installed before describing it in a GitHub release note.
+The Ubuntu test record should be updated only after the maintainer captures
+the Ubuntu release, the exact Quickshell and Hyprsunset package versions, their
+repository origins, and whether the complete desktop session starts.
 
 ## Voxtype
 

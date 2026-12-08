@@ -3,6 +3,14 @@
 Date : 2026-12-01
 Référence examinée : dépôt local `debian/port`, tag `v1.2.4-8-2` (`51d5b596e`), plus les modifications locales visibles au moment de l’audit.
 
+> **Rapport historique, pas état courant.** Cette revue décrit un instantané du
+> 1er décembre 2026. Depuis, l’installateur de release et le workflow Debian
+> ont changé : le workflow de signature exige la clé protégée, et
+> `install-online.sh` vérifie la signature avec l’empreinte épinglée avant
+> d’installer. Les constats ci-dessous concernant ces anciens chemins ne
+> doivent pas être repris comme description du code actuel sans nouvelle revue.
+> Les autres points n’ont pas été réaudités ici.
+
 ## Portée et conclusion
 
 Il s’agit d’une revue statique des sources et des scripts de construction. Aucune machine Ubuntu/VM n’a été interrogée, aucun paquet n’a été construit ou installé, aucun test n’a été lancé et rien n’a été publié. Le dépôt contient de nombreuses modifications locales non commitées ; les observations décrivent donc l’arbre de travail examiné, pas nécessairement le contenu du tag ni le contenu déjà publié.

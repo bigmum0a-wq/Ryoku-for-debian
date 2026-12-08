@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   refresh:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'Ryoku-dev/ryoku' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     name: Refresh Ryotunes in ${{ matrix.channel }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

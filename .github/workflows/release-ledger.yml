@@ -14,6 +14,7 @@ permissions:
 jobs:
   ledger:
     name: Rebuild release ledgers
+    if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     container:
