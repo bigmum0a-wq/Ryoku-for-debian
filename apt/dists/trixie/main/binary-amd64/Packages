@@ -1,13 +1,157 @@
+Package: gpu-screen-recorder-cli
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Architecture: amd64
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 530
+Depends: libavcodec61 (>= 7:7.1.6), libavfilter10 (>= 7:7.1.6), libavformat61 (>= 7:7.1.6), libavutil59 (>= 7:7.1.6), libc6 (>= 2.38), libcap2 (>= 1:2.10), libdbus-1-3 (>= 1.12), libdrm2 (>= 2.4.112), libgcc-s1 (>= 3.0), libpipewire-0.3-0t64 (>= 0.3.6), libpulse0 (>= 0.99.1), libstdc++6 (>= 12), libswresample5 (>= 7:7.1.6), libva-drm2 (>= 1.1.0), libva2 (>= 2.2.0), libwayland-client0 (>= 1.20.0), libwayland-egl1 (>= 1.15.0), libx11-6, libxcomposite1 (>= 1:0.4.6), libxdamage1 (>= 1:1.1), libxfixes3, libxrandr2 (>= 2:1.5.0), ffmpeg
+Filename: pool/main/r/ryoku/gpu-screen-recorder-cli_5.13.8-2+ryoku2_amd64.deb
+Size: 195432
+MD5sum: f75dca23994d165f9b77b34e7c23645a
+SHA1: def1ccd16599ee0fb0738c60c8984f66d1f16b4e
+SHA256: 9a03630c3f6f59b4a19ac2581c623bbd93a53422deb3094c21821aeb0630df09
+Section: utils
+Priority: optional
+Homepage: https://git.dec05eba.com/gpu-screen-recorder/about
+Description: Shadowplay-like screen recorder (cli)
+ This is a screen recorder that has minimal impact on system performance by
+ recording a monitor using the GPU only, similar to shadowplay on windows.
+ .
+ This is the fastest screen recording tool for GNU/Linux.
+ .
+ This screen recorder works on X11 and Wayland on AMD, Intel and NVIDIA.
+
+Package: gpu-screen-recorder-cli-dbgsym
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Auto-Built-Package: debug-symbols
+Architecture: amd64
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 1309
+Depends: gpu-screen-recorder-cli (= 5.13.8-2+ryoku2)
+Filename: pool/main/r/ryoku/gpu-screen-recorder-cli-dbgsym_5.13.8-2+ryoku2_amd64.deb
+Size: 1103292
+MD5sum: f7a705b804b091f6843f8089b667dd4b
+SHA1: 829dace72745cdb133d1695112aeb88ae174a6c2
+SHA256: 2ba3b0872639e0f4ab012335a324bba1040eced44a7b57710ebfb6382385bea8
+Section: debug
+Priority: optional
+Description: debug symbols for gpu-screen-recorder-cli
+Build-Ids: 663036901b5aaf3c33c4a62672cc85194088f1f6 baa85d77e0fc94a2c883e668a2b7071955c35c96
+
+Package: gpu-screen-recorder-dev
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Architecture: all
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 21
+Suggests: gpu-screen-recorder-cli
+Filename: pool/main/r/ryoku/gpu-screen-recorder-dev_5.13.8-2+ryoku2_all.deb
+Size: 4652
+MD5sum: 16c7c5bc977876408d07d5c1d3427d54
+SHA1: 9bda93afacf95559857dfcba8f4be0f1e14fb851
+SHA256: 1590b0c2b60b6925390da446a34ab000ea49fe8adfe7cda472110a8831692c62
+Section: libdevel
+Priority: optional
+Homepage: https://git.dec05eba.com/gpu-screen-recorder/about
+Description: Shadowplay-like screen recorder (Header file)
+ A header file to add plugins to GPU Screen Recorder.
+ .
+ GPU Screen Recorder supports plugins for rendering additional graphics
+ on top of the monitor/window capture.
+
+Package: gpu-screen-recorder-mod
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Architecture: all
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 16
+Depends: gpu-screen-recorder-cli
+Filename: pool/main/r/ryoku/gpu-screen-recorder-mod_5.13.8-2+ryoku2_all.deb
+Size: 3532
+MD5sum: d987b37c7032f1852d11b718064de3e2
+SHA1: b6562336ca364509125e59060b7fb307c10fe499
+SHA256: 4bfa97dace201e02f8e6c940e3bf2bd422d4b7c2627ee8d9ae490a0f27f65ee1
+Section: misc
+Priority: optional
+Homepage: https://git.dec05eba.com/gpu-screen-recorder/about
+Description: Shadowplay-like screen recorder (modprobe conf)
+ Modprobe conf to fix NVIDIA suspend/hibernation issue with GPU Screen Recorder.
+ .
+ Nvidia drivers have an issue where CUDA breaks if CUDA is running
+ when suspend/hibernation happens,
+ and it remains broken until you reload the nvidia driver.
+ .
+ NOTE: This package only works on a NVIDIA GPU with the proprietary driver.
+
+Package: gpu-screen-recorder-scripts
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Architecture: all
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 29
+Depends: gpu-screen-recorder-cli, libnotify-bin, xdotool, psmisc
+Suggests: pulseaudio-utils
+Filename: pool/main/r/ryoku/gpu-screen-recorder-scripts_5.13.8-2+ryoku2_all.deb
+Size: 4972
+MD5sum: 9e334bdac3b4c93972de9271c195e4de
+SHA1: 23330f13163437a3d2f5623c80db8148b26ad26c
+SHA256: d4ca69c30f852dfc174ad133573a64609866658f432df30c4b09991ad4844687
+Section: misc
+Priority: optional
+Homepage: https://git.dec05eba.com/gpu-screen-recorder/about
+Description: Shadowplay-like screen recorder (scripts)
+ Upstream's scripts to do tasks with gpu-screen-recorder automatically.
+ .
+ Note: NOT-RECOMMENDED
+
+Package: gpu-screen-recorder-service
+Source: gpu-screen-recorder
+Version: 5.13.8-2+ryoku2
+Architecture: all
+Maintainer: Debian QA Group <packages@qa.debian.org>
+Installed-Size: 19
+Depends: init-system-helpers (>= 1.52), gpu-screen-recorder-cli
+Filename: pool/main/r/ryoku/gpu-screen-recorder-service_5.13.8-2+ryoku2_all.deb
+Size: 4396
+MD5sum: 97db9f310f1eecefa238045b58f6cd22
+SHA1: 134ae33254fc2903a438b066d11cb144a3ea59f9
+SHA256: dea32097ded0d068582c2c59f57884c510291ed810200461fa62ad61464c26cf
+Section: misc
+Priority: optional
+Homepage: https://git.dec05eba.com/gpu-screen-recorder/about
+Description: Shadowplay-like screen recorder (systemd service)
+ A systemd service to run GPU Screen Recorder immediately after
+ startup a graphical environment.
+ .
+ TO USE THIS SERVICE, ROOT USER MUST BE ENABLED
+ AND ROOT PASSWORD IS NEEDED, SUDO DOESN'T WORK.
+ IT'S NOT STANDARD & RECOMMENDED.
+ .
+ Use it if you want to record your monitor immediately after
+ startup a graphical environment.
+ .
+ There is no way to find out that a graphical environment is running
+ or not and there is no way to find out that GPU Screen Recorder
+ runs just after graphical environments correctly.
+ .
+ It is because of some users use a Window Manager, not a DE,
+ or some especl cases, for example starting a Window Manger or a DE with
+ startx command.
+ .
+ Because of these reasons, this service restarts every 5 secs
+ after a failed running, until it runs correctly.
+
 Package: quickshell
-Version: 0.3.2-1+ryoku1
+Version: 0.3.2-1+ryoku3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: libc6 (>= 2.38), libdrm2 (>= 2.4.109), libegl1, libgbm1 (>= 21.3.0~rc1), libglib2.0-0t64 (>= 2.80.0), libjemalloc2 (>= 5.3.0), libopengl0, libpam0g (>= 1.4.0), libpipewire-0.3-0t64 (>= 0.3.1), libpolkit-agent-1-0 (>= 0.99), libpolkit-gobject-1-0 (>= 0.94), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6network6 (>= 6.1.2), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libqt6waylandclient6 (>= 6.6.0), libqt6widgets6 (>= 6.1.2), libstdc++6 (>= 14), libunwind8, libwayland-client0 (>= 1.20.0), libxcb1, qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), zlib1g (>= 1:1.1.4), hicolor-icon-theme, libqt6svg6
-Filename: pool/main/r/ryoku/quickshell_0.3.2-1+ryoku1_amd64.deb
-Size: 2505032
-MD5sum: a269a9934abc5936e7d14c2bcaa40f13
-SHA1: 4c48997d85e9e397bb6cdb88e4020ed2cd14c005
-SHA256: abef2bc23a4c18a5be2fc3d2c186f15881dacb300e173910627709133512438a
+Depends: libc6 (>= 2.38), libdrm2 (>= 2.4.109), libegl1, libgbm1 (>= 21.3.0~rc1), libglib2.0-0t64 (>= 2.80.0), libjemalloc2 (>= 5.3.0), libopengl0, libpam0g (>= 1.4.0), libpipewire-0.3-0t64 (>= 0.3.1), libpolkit-agent-1-0 (>= 0.99), libpolkit-gobject-1-0 (>= 0.94), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6network6 (>= 6.1.2), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libqt6waylandclient6 (>= 6.6.0), libqt6widgets6 (>= 6.1.2), libstdc++6 (>= 14), libunwind8, libwayland-client0 (>= 1.20.0), libxcb1, qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), zlib1g (>= 1:1.1.4), hicolor-icon-theme, libqt6svg6, qml6-module-qtquick-controls
+Filename: pool/main/r/ryoku/quickshell_0.3.2-1+ryoku3_amd64.deb
+Size: 2505732
+MD5sum: 3767a1193ae953574c1c7175fcdb1f20
+SHA1: 7230072f865df7542eb78c10a40a967d8e141fd0
+SHA256: ca0b2050ebc0ca806908309be2609802acd3ac98f293f7671704dfc21d6fd81d
 Section: x11
 Priority: optional
 Description: Qt Quick toolkit for Ryoku desktop shells
@@ -15,75 +159,75 @@ Description: Qt Quick toolkit for Ryoku desktop shells
  This build includes upstream IPC handler lifecycle fixes and Ryoku features.
 
 Package: ryoku-archive-keyring
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: all
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: gpg
-Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.2.4-8-6_all.deb
-Size: 1324
-MD5sum: 09bf85bdac4a4a7129ae80258f62be5e
-SHA1: 6c40c50de8c241df5ffd0a3aa8a62898850b8cb4
-SHA256: 33c7ea933c2269033efed370542fb93c565aa1626b8f29e78e4b055a834a4662
+Filename: pool/main/r/ryoku/ryoku-archive-keyring_1.0.1-1-3_all.deb
+Size: 1668
+MD5sum: 54d4be9cb2614885b50c934b2aec8f90
+SHA1: 65c1e64a3a04807a445f1506d9610c16aad29b68
+SHA256: 26353f5b1f1827f5b900f7ac4fe1c015442f8024699f93b2c9ae8f03245d3ae2
 Section: x11
 Priority: optional
 Description: GnuPG archive key and apt sources list for Ryoku Debian repository
  This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-blobs
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: quickshell (>= 0.3.2-1+ryoku1), libc6 (>= 2.34), qml6-module-qtquick3d
-Filename: pool/main/r/ryoku/ryoku-blobs_1.2.4-8-6_amd64.deb
-Size: 281764
-MD5sum: 0a548c7c9daf8412822bb9622715c700
-SHA1: 6e9818ea4e73d2f554dfcb908cdd186241adcd1d
-SHA256: eedfd3d624ada06609ee7ae4b6cb768e5e017feaf9e40c7c35c7ac971d1bf460
+Depends: quickshell (>= 0.3.2-1+ryoku3), libc6 (>= 2.34), qml6-module-qtquick3d
+Filename: pool/main/r/ryoku/ryoku-blobs_1.0.1-1-3_amd64.deb
+Size: 282636
+MD5sum: 9a0f2d349a42e1e2bead9f5d2c55f65c
+SHA1: 18903f014e62ae4940b198d8456ff7b1c5ded44b
+SHA256: ae04e8f790897efbc718acdd0af0f5a4320f1c15ae15ff9577f7f67bfcf6f106
 Section: x11
 Priority: optional
 Description: Ryoku Blobs and Spatial3D QML components
  This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-cli
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: apt, dpkg, systemd
-Filename: pool/main/r/ryoku/ryoku-cli_1.2.4-8-6_amd64.deb
-Size: 4364596
-MD5sum: ca4f2a24305ba2125222e40d304ac8c6
-SHA1: 637b4460259a4f8e052326a7eb095bfca421cc7a
-SHA256: e24d5c48c3e45b907983a97f2842fc0261e755e0e8522ea589123e4df432f545
+Filename: pool/main/r/ryoku/ryoku-cli_1.0.1-1-3_amd64.deb
+Size: 4365600
+MD5sum: 51256796f77d88074cd687de045aead1
+SHA1: 4c29c8165195f083e1e6feef3cd7895610589939
+SHA256: af734a9b1e5861a39532e1fa8a0edb86d6a4ae49941981c161b66f99e5babdd3
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Control Plane and Host Abstraction
  This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-desktop
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: ryoku-cli (>= 1.2.4-8-6), ryoku-shell (>= 1.2.4-8-6), ryoku-palette-bridge (>= 1.2.4-8-6), ryoku-blobs (>= 1.2.4-8-6), ryoku-desktop-hyprland (>= 1.2.4-8-6), quickshell (>= 0.3.2-1+ryoku1), ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, libasound2-plugins, swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin
-Filename: pool/main/r/ryoku/ryoku-desktop_1.2.4-8-6_amd64.deb
-Size: 50268852
-MD5sum: 62c0d88e50e074a2c22cfb7095f3b50c
-SHA1: 1200b9832f1880706d09fa9482820d93f997f48c
-SHA256: 0cdbdefbb977cf1d647dc39a866546adf8860d6960c724a74163ea52375c31b0
+Depends: ryoku-cli (>= 1.0.1-1-3), ryoku-shell (>= 1.0.1-1-3), ryoku-palette-bridge (>= 1.0.1-1-3), ryoku-blobs (>= 1.0.1-1-3), ryoku-desktop-hyprland (>= 1.0.1-1-3), quickshell (>= 0.3.2-1+ryoku3), adduser, kitty, dolphin, dolphin-plugins, kate, okular, sensible-utils, kio-extras, libkf6purpose-bin, kdenetwork-filesharing, samba, kdeconnect, thunderbird, ryoku-starship, ryoku-matugen, fastfetch, qml6-module-qtquick3d, qml6-module-qtquick-controls, qml6-module-qt5compat-graphicaleffects, wireplumber, pipewire, pipewire-pulse, pipewire-audio, pipewire-alsa, libasound2-plugins, wtype, gpu-screen-recorder-cli (= 5.13.8-2+ryoku2), swaybg, fish, brightnessctl, ddcutil, grim, slurp, wl-clipboard, tesseract-ocr, playerctl, cava, hyprpicker, hyprsunset, hypridle, ffmpeg, mpv, jq, socat, python3, gnome-keyring, libsecret-1-0, fprintd, libpam-fprintd, validity-rs-archive-keyring (= 2026.10.25), validity-daemon (= 0.1.1-1), xdg-desktop-portal-gtk, xdg-desktop-portal-hyprland, x11-xserver-utils, libglib2.0-bin, dbus-user-session, qt6ct, papirus-icon-theme, pamu2fcfg, libpam-u2f, librsvg2-bin
+Filename: pool/main/r/ryoku/ryoku-desktop_1.0.1-1-3_amd64.deb
+Size: 50230380
+MD5sum: 28b825fa7f4751407d5434f8ad1dd8a3
+SHA1: 45a302710c795a5ebfb4730853e9af2b42615571
+SHA256: f4a671a0eed9a7a300dc4e2dcbe24057a1910cb22d4c8ca41c9734eb8b6e27b0
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Environment (metapackage and system configuration)
  This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-desktop-hyprland
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: hyprland, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev
-Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.2.4-8-6_amd64.deb
-Size: 1445928
-MD5sum: d69e2bac0d32fb9f43f12ee4c3f8e578
-SHA1: 75f556633fb147fd958200f617ce934c76181897
-SHA256: fcd9067e6c747ac881d851dc2cc714b139850aa13bff626e3d501ea539dd3e32
+Depends: hyprland, hyprland-dev, ryoku-shell, libc6 (>= 2.34), git, make, g++, pkg-config, cmake, jq, libdrm-dev, libinput-dev, libpixman-1-dev, libwayland-dev, libxkbcommon-dev, libpango1.0-dev, libcairo2-dev
+Filename: pool/main/r/ryoku/ryoku-desktop-hyprland_1.0.1-1-3_amd64.deb
+Size: 1446116
+MD5sum: 742ad3d7124132c531d3adca9dc13d97
+SHA1: 296a17999d376330fe2d9e2fda96a0af5439d826
+SHA256: 8e5b3e1b1832fb790e2a78b069a16203d088b92019c18d00fc9c42fe49f409e1
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Hyprland compositor integration and configuration
@@ -95,10 +239,10 @@ Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: libc6, libgcc-s1
 Filename: pool/main/r/ryoku/ryoku-matugen_4.2.0-1ryoku1_amd64.deb
-Size: 2659852
-MD5sum: 89cdec0139040fd207f1aa0cb4038e0c
-SHA1: 0372f5bcf50346163d252689fb018f05d3d87d11
-SHA256: c93c76aa473c7fd677d9e5022d0951de88b5154efd51453a43c46e8121b72d79
+Size: 2659096
+MD5sum: 13f1acf238283950dbabc7502f728738
+SHA1: 0037a45ac097f0648619141a272c4ae7a8e3c5ab
+SHA256: fc9ecec8b29bbd921a73040571a62499cd555963bc748da394b4eb9eb6cdcde2
 Section: x11
 Priority: optional
 Description: Matugen Material You color generator for Ryoku Desktop
@@ -106,30 +250,30 @@ Description: Matugen Material You color generator for Ryoku Desktop
  templates, and ryoku-palette-bridge.
 
 Package: ryoku-palette-bridge
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: ryoku-cli
-Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.2.4-8-6_amd64.deb
-Size: 2125540
-MD5sum: dd470ba77fc61e8a9435fc3d05a18720
-SHA1: f2eb955577d5d89fa7bc266583063a17ab4377f4
-SHA256: 02fe85d0d0298426af1d6414db60e615ee962f73499168964f90b5c26f777d5e
+Filename: pool/main/r/ryoku/ryoku-palette-bridge_1.0.1-1-3_amd64.deb
+Size: 2126908
+MD5sum: 492e8955fb9c9da6c64a64445a68e07f
+SHA1: ef82865157dcb8b7e3562a938e3e141008240fa4
+SHA256: 6806588fc469c74bd2406b05a31cfdb87715ca75a078343fabd3d9419fcb2475
 Section: x11
 Priority: optional
 Description: Ryoku Palette Bridge for dynamic wallpaper-derived color sync
  This package provides a Ryoku component for Debian-family systems.
 
 Package: ryoku-shell
-Version: 1.2.4-8-6
+Version: 1.0.1-1-3
 Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
-Depends: quickshell (>= 0.3.2-1+ryoku1), bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel
-Filename: pool/main/r/ryoku/ryoku-shell_1.2.4-8-6_amd64.deb
-Size: 28524136
-MD5sum: dd0b186658d108154297eddf09a9e925
-SHA1: 8a5021d5134ab80b37f817620a890b4af59adf16
-SHA256: 9c115817c423efc42fe38c0b48d9eea28e7b2abaf4fa65c66281eea63d0dac62
+Depends: quickshell (>= 0.3.2-1+ryoku3), bash, libc6 (>= 2.34), python3:any, python3-gi, libnotify-bin, python3-numpy, python3-opencv, zenity, ffmpeg, libwayland-client0, qml6-module-qtmultimedia, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-effects, qml6-module-qt-labs-folderlistmodel
+Filename: pool/main/r/ryoku/ryoku-shell_1.0.1-1-3_amd64.deb
+Size: 28730836
+MD5sum: 85ae62b0cb39a894f25b3a44bb386a04
+SHA1: 00bbe138eea0befbd8cc807303e0e8360b688d71
+SHA256: d4b9cc18cbc7720a796f019b654ea3c12bdde4f3ba3ef721039b514644320209
 Section: x11
 Priority: optional
 Description: Ryoku Desktop Shell IPC and supervision daemon
@@ -141,13 +285,91 @@ Architecture: amd64
 Maintainer: Ryoku Debian Maintainers <packaging@ryoku.dev>
 Depends: fish
 Filename: pool/main/r/ryoku/ryoku-starship_1.27.0-1ryoku1_amd64.deb
-Size: 3664156
-MD5sum: 70c7bfed03ffbb5e56c9af618db0046b
-SHA1: 647fb3e758ce028757ceed8a67b688a5c967af3a
-SHA256: 400e5985e269ce31685f0dd15aa5d2e8967f7b3719b607eaca89003c3f380889
+Size: 3664704
+MD5sum: f20e2e33bb6a14429c6097d8acbc1e3e
+SHA1: 4862b0875a1ccd7f1f2426d57dace3a28a86c5d7
+SHA256: 3cfd267ccacb26e466c618d007d32f8abf4388993e68e3509b0e60138fe929fc
 Section: x11
 Priority: optional
 Description: Starship prompt for Ryoku Desktop (pre-built musl binary)
  Cross-shell prompt used as the default shell experience in Ryoku.
  Automatically initialised for fish via /usr/share/fish/vendor_conf.d.
+
+Package: v4l2loopback-dkms
+Source: v4l2loopback
+Version: 0.15.4-2
+Architecture: all
+Maintainer: IOhannes m zmölnig (Debian/GNU) <umlaeute@debian.org>
+Installed-Size: 164
+Depends: dkms (>= 3.0.11)
+Suggests: v4l2loopback-utils
+Filename: pool/main/r/ryoku/v4l2loopback-dkms_0.15.4-2_all.deb
+Size: 55400
+MD5sum: 129178c30d912b9711ece4ad9c808171
+SHA1: 6838c387abae3e39dc4881c0efa4e21cd802bb2d
+SHA256: 4505033d032882133951a4ee56c780200477f38e8f0800a51358e96a3ef01da2
+Section: kernel
+Priority: optional
+Homepage: https://github.com/v4l2loopback/v4l2loopback
+Description: Source for the v4l2loopback driver (DKMS)
+ This module allows you to create "virtual video devices".
+ Normal (v4l2) applications will read these devices as if they were ordinary
+ video devices, but the video will not be read from e.g. a capture card but
+ instead it is generated by another application.
+ .
+ This package provides the source code for the v4l2loopback kernel modules
+ to be built with dkms.
+
+Package: validity-daemon
+Version: 0.1.1-1
+Architecture: amd64
+Maintainer: validity-rs maintainers <409744+pierre-warnier@users.noreply.github.com>
+Installed-Size: 7614
+Depends: ca-certificates, curl, fprintd, libc6 (>= 2.34), libc6 (>= 2.39), libpam-runtime, libpam0g (>= 0.99.7.1), polkitd
+Conflicts: open-fprintd, python3-validity
+Filename: pool/main/r/ryoku/validity-daemon_0.1.1-1_amd64.deb
+Size: 1799800
+MD5sum: ed4741ff7e97343b3bad71abd97ed228
+SHA1: b3ba71d4fb1cf22eaa26a6a8fb7903263cab1515
+SHA256: e3f80954d0d2f923879fa7bf1adda1ab1d270bd213a242bbb5d9a2a4f4552a9e
+Section: admin
+Priority: optional
+Homepage: https://github.com/validity-rs/validity-rs
+Description: fprintd-compatible D-Bus service (net.reactivated.Fprint) for
+ Synaptics/Validity match-on-chip fingerprint sensors
+ validity-daemon serves fprintd's D-Bus API (net.reactivated.Fprint) for the
+ Synaptics/Validity match-on-chip fingerprint sensors that libfprint does not
+ support (06cb:009a: ThinkPad T480, T480s, X280, X1 Carbon 6th gen).
+ pam_fprintd, fprintd's tools and desktops keep working unchanged. It replaces
+ fprintd's daemon by taking over its D-Bus activation file only; removing this
+ package gives fprintd its file back. PAM is not configured: enabling
+ fingerprint login (always 'sufficient', never 'required') is the
+ administrator's choice. An optional pam-auth-update profile, validity-fprint
+ (off by default), replaces libpam-fprintd's own profile with this package's PAM
+ module, pam_validity.so, which shows no prompt: on LightDM the password comes
+ first, an empty one asks for the finger, and a match says "Access granted";
+ other services keep the finger first, silently. The Synaptics vendor files,
+ which may not be redistributed, are downloaded on installation by
+ validity-vendor and checked by SHA-256.
+
+Package: validity-rs-archive-keyring
+Version: 2026.10.25
+Architecture: all
+Maintainer: validity-rs maintainers <409744+pierre-warnier@users.noreply.github.com>
+Installed-Size: 72
+Filename: pool/main/r/ryoku/validity-rs-archive-keyring_2026.10.25_all.deb
+Size: 3632
+MD5sum: 51854f384d4ab6d6243704412c708193
+SHA1: e0f10d9204460027a7110e471ee401ee2ad6320b
+SHA256: a6d42c9ec54698bd4d617e2fc72ce15c8541af31a69ce2bace92349ceb8ec0c1
+Section: misc
+Priority: optional
+Multi-Arch: foreign
+Homepage: https://github.com/validity-rs/validity-rs
+Description: OpenPGP key and APT source of the validity-rs repository
+ Installs the key that signs the validity-rs APT repository, in its own
+ keyring (trusted for that repository only, through Signed-By), the APT
+ source of the repository, and an unattended-upgrades setting that lets
+ automatic updates come from it. Upgrades of this package carry key
+ rotations.
 
