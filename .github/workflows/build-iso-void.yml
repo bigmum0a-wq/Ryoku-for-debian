@@ -25,6 +25,7 @@ permissions:
 jobs:
   preflight:
     name: Void installer preflight
+    if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -51,6 +52,7 @@ jobs:
   build:
     name: Build, sign, and publish Void ISO
     needs: preflight
+    if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:

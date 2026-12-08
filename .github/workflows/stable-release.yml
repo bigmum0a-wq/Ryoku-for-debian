@@ -35,7 +35,7 @@ concurrency:
 jobs:
   release:
     name: Bump VERSION and tag stable release
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'Ryoku-dev/ryoku' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main

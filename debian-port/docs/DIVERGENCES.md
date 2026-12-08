@@ -1,71 +1,62 @@
-# Debian port overview
+# Debian port status
 
-This page summarizes how the Debian port differs from Ryoku's other system
-editions. The repository README is the user-facing entry point; this page
-records the current package layout and integration boundaries. Release history
-is in [`debian/changelog`](../../debian/changelog), and issues still requiring
-runtime checks are in [`docs/known-issues.md`](../../docs/known-issues.md).
+This document records the current behavior of the Debian package port. It is
+not a roadmap; use Git history and `debian/changelog` for completed changes.
 
-## Target and package model
+## Target
 
-The current published release is **`1.0.1-1-3`**, targeting Debian 13 (Trixie)
-`amd64`. Parrot OS is the main real-machine test host; use of Debian packaging
-does not establish compatibility with every Debian derivative. The port
-provides the Hyprland session and does not publish a Debian ISO or niri/Wayfire
-packages.
+- Debian 13 (Trixie), amd64, is the supported package target.
+- Parrot OS has been used for real-machine testing. Its repositories and
+  package versions remain distribution-specific.
+- Ubuntu has a partial dependency test only. It is not a supported target; see
+  [Debian software compatibility](../../docs/debian-software-compatibility.md).
+- This port packages the Hyprland session and does not produce a Debian ISO.
 
-The signed APT index currently has 19 package entries:
+## Package and update model
 
-| Package group | Contents |
-|---|---|
-| Ryoku desktop | `ryoku-desktop`, `ryoku-desktop-hyprland`, `ryoku-shell`, `ryoku-cli`, `ryoku-blobs`, `ryoku-palette-bridge`, `ryoku-archive-keyring`, `ryoku-starship`, `ryoku-matugen` |
-| Shell runtime | `quickshell` 0.3.2, built against the Trixie builder's Qt ABI |
-| Recording | Six GPU Screen Recorder packages rebuilt against the builder's libraries; its user service is session-gated and is not enabled as a continuous replay buffer |
-| Fingerprint support | `validity-daemon` and its archive keyring, pinned by package version and SHA-256 |
-| Camera compatibility | Debian `v4l2loopback-dkms` 0.15.4-2, imported with a pinned checksum |
+The release workflow builds the Ryoku `.deb` packages, signs the APT metadata
+and package manifest, deploys the repository, then publishes the GitHub release.
+The latest published release is listed on
+[GitHub Releases](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases).
+`debian/changelog` may be ahead of that published version while a release is
+being prepared.
 
-A package being present does not guarantee that the host hardware exposes the
-feature. In particular, fingerprint-reader model support and GPU recording
-capabilities depend on the device, driver, kernel, and Wayland session.
+The Debian release workflow remains active in this fork. Arch, CachyOS, Void,
+and Fedora publication jobs are restricted to the upstream
+`Ryoku-dev/ryoku` repository.
 
-## Main differences from other Ryoku editions
+Quickshell is built from the pinned 0.3.2 source and included in the signed
+Ryoku package set. It is compiled against the Qt ABI provided by the Debian
+Trixie build environment. A Quickshell binary built for another distribution
+or Qt ABI is not interchangeable.
 
-| Area | Debian port |
-|---|---|
-| Package management | Native `.deb` packages and APT; the Ryoku CLI uses the Debian host adapter |
-| Repository security | APT `InRelease`, package manifest, and release installer signed by the pinned Ed25519 key; GitHub separates build, signing, deployment, and release publication jobs |
-| Quickshell | Upstream 0.3.2 built locally against the Trixie Qt ABI; source inputs are pinned and checksummed, with a verified mirror fallback |
-| Compositor | Hyprland configuration and session packaging; other compositor variants are not part of this Debian release |
-| Host-specific integration | Debian package dependencies, APT source/keyring setup, XDG application associations, desktop-session gating, and selected Debian/Parrot kernel compatibility packages |
-| Optional dictation | Voxtype is not started or installed by default; model-backed dictation remains an explicit user choice |
+APT resolves the remaining runtime dependencies from the host's configured
+repositories. In particular, Hyprsunset is not in Debian 13's stable archive;
+Debian installs must have `trixie-backports` enabled. The Ryoku repository does
+not replace Debian's runtime repositories.
 
-## Installation and update paths
+## Session and plugin integration
 
-The recommended fresh-install path is the detached-signature-verified
-`install-online.sh` asset from the
-[GitHub release](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/tag/v1.0.1-1-3).
-It checks the signing-key fingerprint and signed package manifest before APT
-installation. The keyring package then configures the Ryoku `trixie` source for
-future APT transactions.
+Hyprland plugins are built for the host compositor ABI. The package must not
+ship a plugin `.so` compiled on a different machine or release. The Debian
+Hyprland setup builds Hyprbars locally against the installed Hyprland headers;
+diagnostics are recorded in `~/.cache/ryoku/hyprbars-build.log`.
 
-The supported package-update command is `apt update` followed by `apt upgrade`.
-Ryoku's Updates page also performs a guarded APT upgrade and applies desktop
-configuration changes. On Parrot, the system codename is `echo`; the UI's
-trusted-source guard has produced a failure on the user's machine even though
-Parrot has Echo repositories configured. This remains documented as an
-observed issue until verified against that host's current APT index metadata.
+Ryoku packages and their user services are managed through APT and systemd.
+System-wide application packages remain installed independently of the
+currently selected desktop session. Session-specific Ryoku services must use
+the Ryoku session guard rather than being described as globally disabled or
+removed whenever the user switches to another desktop.
 
-## Build and release
+## Ubuntu test record
 
-Run `sudo bash debian/packages/repo/install-build-deps.sh` on a compatible
-build host, then `bash debian/packages/repo/build-deb-repo.sh`. The helper
-resolves the source package's build dependencies and may add low-priority
-Debian Trixie fallback sources. The build creates the package pool and signed
-APT metadata in `debian/packages/repo/out/`.
+The partial Ubuntu attempt found Quickshell and Hyprsunset missing from the
+Ubuntu package sources configured for that test. Existing notes differ on
+whether the workaround used Ubuntu PPAs or individual Debian packages; the
+Ubuntu release and exact package versions were not captured. No Ubuntu install
+path is considered verified, and adding the Debian Trixie suite to Ubuntu is
+not a supported workaround.
 
-Maintainers publish through `debian/packages/repo/publish-release.sh` after
-updating `debian/changelog`. The tag must be new and match that version. The
-release workflow runs security and script checks, creates unsigned staging
-output, signs it in the protected signing job, deploys APT to GitHub Pages, and
-publishes signed release assets. See the
-[install and build guide](../INSTALL.md) for commands and archive verification.
+When a complete Ubuntu validation is performed, record the Ubuntu release,
+architecture, exact package versions, repository origins, and whether a full
+Ryoku session was tested before changing this status.

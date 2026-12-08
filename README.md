@@ -1,113 +1,96 @@
 # Ryoku for Debian
 
-Ryoku for Debian packages the Ryoku desktop for Debian-family systems. This
-port provides a Hyprland session, Ryoku Shell and Hub, native Debian packages,
-and a signed APT repository. It is maintained in the `debian/port` branch of
-[this repository](https://github.com/bigmum0a-wq/Ryoku-for-debian).
+This repository packages the Ryoku desktop for Debian-family systems. It
+contains the Debian port, its `.deb` packages, and the signed APT release
+workflow. It installs on an existing system; it does not provide a Debian ISO.
 
-[![Latest release](https://img.shields.io/github/v/release/bigmum0a-wq/Ryoku-for-debian)](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases)
-[![APT repository](https://img.shields.io/badge/APT-trixie-a81d33)](https://bigmum0a-wq.github.io/Ryoku-for-debian/)
+[APT repository](https://bigmum0a-wq.github.io/Ryoku-for-debian/) ·
+[GitHub releases](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases) ·
+[Upstream Ryoku](https://github.com/Ryoku-dev/ryoku)
 
-## Current release
+## Support status
 
-The latest published Debian release is **`1.0.1-1-3`** ([release notes and
-assets](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/tag/v1.0.1-1-3)).
-The APT repository publishes the `trixie` suite for `amd64`. The Quickshell
-package is `0.3.2-1+ryoku3`, compiled against the Qt libraries on the Debian
-Trixie build host.
+| System | Status |
+|---|---|
+| Debian 13 (Trixie), amd64 | Supported package target |
+| Parrot OS | Tested by the maintainer; package availability depends on the configured Parrot repositories |
+| Ubuntu | Partial dependency test only; not a supported target |
+| Debian 12 and older, other architectures, other compositors | Not supported by this package set |
 
-The repository currently indexes 19 packages: Ryoku desktop components,
-Quickshell, GPU Screen Recorder, Validity fingerprint support, and
-`v4l2loopback-dkms`. Hardware-dependent features still depend on the connected
-devices, drivers, portals, and session. The fingerprint packages do not promise
-support for every reader model.
+The latest published Debian release is [`1.2.4-8-6`](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/tag/v1.2.4-8-6). The source changelog can contain a newer version that has not yet been released. Use the release page for the version and files currently available to install.
 
-## Supported target
+The Debian packages include a pinned Quickshell build. Other runtime
+dependencies, including Hyprland and Hyprsunset, must come from repositories
+compatible with the installed distribution. On Debian 13, Hyprsunset is in
+`trixie-backports`; it is not supplied by Ryoku's APT repository.
 
-- **Base:** Debian 13 (Trixie), `amd64`.
-- **Desktop session:** Hyprland as packaged by this port.
-- **Debian-derived systems:** Parrot OS is the primary real-machine test host.
-  Compatibility with other Debian derivatives is not implied by their Debian
-  base; their library versions, APT suites, and kernel packages must also match.
-- **Not a supported target:** Debian 12 or older, Ubuntu, non-`amd64` systems,
-  and niri or Wayfire sessions from this Debian package set.
+Ubuntu is not a drop-in Debian target. A partial Ubuntu installation attempt
+found **Quickshell** and **Hyprsunset** missing from the configured Ubuntu
+sources. The available installation notes disagree about whether external
+Ubuntu repositories or individual Debian packages were used to proceed; the
+Ubuntu release and exact package versions were not recorded. No Ubuntu install
+command is published until that path is reproduced and verified. Do not add the
+full Debian Trixie suite to Ubuntu.
 
-This is a desktop port, not a bootable ISO. It installs over a working Debian
-system and relies on that system's APT repositories for Debian dependencies.
+## Install on Debian 13
 
-## Install
-
-The signed release installer verifies its own signature and the signed package
-manifest against the pinned Ryoku signing key before asking APT to install the
-packages. Download both installer files from the same release page and run the
-saved script; do not pipe a remote script directly into a shell.
+First make sure the official `trixie-backports` source is enabled. If it is
+not, follow [Debian's Backports instructions](https://backports.debian.org/Instructions/).
+Then install Hyprsunset from that source:
 
 ```bash
-release='https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/download/v1.0.1-1-3'
-curl -fLO "$release/install-online.sh"
-curl -fLO "$release/install-online.sh.asc"
+sudo apt update
+sudo apt install -t trixie-backports hyprsunset
+```
+
+Download `install-online.sh` from the [latest GitHub release](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases/latest), save it as a file, then run it:
+
+```bash
 chmod 755 install-online.sh
 ./install-online.sh
 ```
 
-The installer installs the signed Ryoku packages and configures the `trixie`
-APT source through `ryoku-archive-keyring`. After installation, sign out and
-choose the **Ryoku (Hyprland)** session in the display manager. Press
-**Super + comma** to open Ryoku Settings.
+The signed installer checks the release signature and package manifest, then
+asks APT to install the Ryoku packages and their dependencies. Do not pipe the
+script directly into a shell. If Debian reports another missing dependency,
+check that the official Trixie and Trixie Backports sources are enabled before
+continuing.
 
-For offline media, manual APT setup, and reinstallation instructions, see the
-[Debian install guide](debian-port/INSTALL.md).
+After installation, sign out and select **Ryoku (Hyprland)** in the display
+manager. Press **Super + comma** to open Ryoku Settings.
 
-## Updates
-
-Ryoku packages are published in the signed APT repository. Refresh package
-lists and install updates with APT:
+## Update
 
 ```bash
 sudo apt update
 sudo apt upgrade
 ```
 
-The Ryoku Hub's Updates page runs the Ryoku update flow, which also applies the
-new desktop configuration and reloads the session. APT suite checks are
-intentional: do not add Debian Trixie as a general-purpose source on Ubuntu or
-another release to force an upgrade.
+Ryoku's Settings Hub also provides an update page. It uses APT for packages and
+then applies the desktop configuration for the running Ryoku session.
 
-## Build the repository
+## Build and release
 
-On a Debian Trixie or compatible build host, install the package build
-requirements and build the local APT repository:
+The Debian package workflow builds against Debian Trixie and publishes signed
+APT metadata and GitHub release assets. Its package list and build dependencies
+are maintained in [`debian/control`](debian/control),
+[`debian/packages/repo/build-deb-repo.sh`](debian/packages/repo/build-deb-repo.sh),
+and [the Debian release workflow](.github/workflows/release-debian.yml).
+Builds on Parrot or Ubuntu can encounter package-version and Qt ABI differences;
+use a Trixie build environment for release artifacts.
 
-```bash
-sudo bash debian/packages/repo/install-build-deps.sh
-bash debian/packages/repo/build-deb-repo.sh
-```
+The Arch, CachyOS, Void, and Fedora publishing jobs are limited to the upstream
+`Ryoku-dev/ryoku` repository. This fork keeps the Debian release workflow active.
 
-The dependency helper configures Debian Trixie sources at low APT priority for
-packages the host does not provide, then resolves the source package's
-`Build-Depends`. It may create
-`/etc/apt/sources.list.d/ryoku-debian-build.sources` and
-`/etc/apt/preferences.d/ryoku-debian-fallback` on the build machine. The build
-stages output and replaces `debian/packages/repo/out/` only after it completes.
-It requires the pinned Debian release signing key unless explicitly building
-an unsigned CI staging artifact. Never publish unsigned staging output.
+## Debian documentation
 
-The Quickshell source is pinned to upstream 0.3.2, with a commit-pinned GitHub
-mirror and the official archive as a fallback. Both source archives have
-separate SHA-256 checks. The complete release workflow performs the build in an
-unprivileged job, signs it in a protected job, deploys APT metadata, then
-publishes the GitHub release.
-
-## Documentation
-
-- [Install, reinstall, and build](debian-port/INSTALL.md)
-- [Current port differences](debian-port/docs/DIVERGENCES.md)
-- [Debian software compatibility](docs/debian-software-compatibility.md)
-- [Known issues and release history](docs/known-issues.md)
-- [Security review and current status](docs/debian-security-audit.md)
+- [Installation and reinstallation](debian-port/INSTALL.md)
+- [Port differences and current status](debian-port/docs/DIVERGENCES.md)
+- [Package compatibility, including Ubuntu limitations](docs/debian-software-compatibility.md)
+- [Security review](docs/debian-security-audit.md)
 - [Repository structure](docs/structure.md)
 
-The package source of truth is `debian/`, `debian/packages/`, and the release
-workflow under `.github/workflows/`. Release numbers and their change history
-are recorded in `debian/changelog`; published versions are available on
-[GitHub Releases](https://github.com/bigmum0a-wq/Ryoku-for-debian/releases).
+The Debian port's source changelog is [`debian/changelog`](debian/changelog).
+The release page is the authority for published packages; a local build or a
+new changelog entry does not mean that version is already available through
+APT.

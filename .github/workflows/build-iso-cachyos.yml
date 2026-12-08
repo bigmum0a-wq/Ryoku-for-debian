@@ -42,6 +42,7 @@ permissions:
 
 jobs:
   build:
+    if: github.repository == 'Ryoku-dev/ryoku'
     uses: ./.github/workflows/build-iso-reusable.yml
     with:
       variant: cachyos

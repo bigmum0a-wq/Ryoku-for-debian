@@ -30,6 +30,7 @@ concurrency:
 jobs:
   announce:
     name: Announce the release in Discord
+    if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
