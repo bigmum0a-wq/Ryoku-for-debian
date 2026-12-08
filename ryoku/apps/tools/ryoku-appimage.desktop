@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Run AppImage
+Comment=Launch an AppImage with its bundled application
+NoDisplay=true
+TryExec=/usr/bin/env
+Exec=/usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 %f
+Icon=application-x-executable
+Terminal=false
+MimeType=application/vnd.appimage;

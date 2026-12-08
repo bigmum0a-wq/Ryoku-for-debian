@@ -1,3 +1,11 @@
+ryoku (1.0.1-1-5) trixie; urgency=high
+
+  * Remove the invalid read-only Flow.implicitHeight assignment so shared Hub tabs load.
+  * Keep wrapped tab rows sized from their actual child geometry.
+  * Launch AppImages through their bundled runtime instead of an unrelated MIME handler.
+
+ -- Ryoku Debian Maintainers <packaging@ryoku.dev>  Tue, 08 Dec 2026 03:06:13 +0000
+
 ryoku (1.0.1-1-4) trixie; urgency=high
 
   * Persist desktop visibility and system-monitor switches through the shell settings writer.

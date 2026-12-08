@@ -38,19 +38,20 @@ Release history is recorded in [`debian/changelog`](../debian/changelog).
   upgrade. Recheck `apt-get indextargets` and the APT update log on the affected
   system before changing the release check.
 
-## Dolphin file opening and Share integrations need a session check
+## Dolphin Share integrations still need a session check
 
 - **Observed:** on the installed system, Dolphin showed an empty Open With
-  application list for an HTML file, reported “No mail client found” from Share
-  > Send via Email, and the Obsidian AppImage opened in Firefox instead of
-  Obsidian. These symptoms were supplied in user screenshots.
+  application list for an HTML file and reported “No mail client found” from
+  Share > Send via Email. The Obsidian AppImage was also routed to another app.
 - **Package state:** the Debian desktop package ships XDG MIME defaults and
   depends on Dolphin, KDE file-sharing components, Thunderbird, and related
   handlers. User-level MIME settings can override system defaults.
-- **Status:** not confirmed fixed in a fresh `1.0.1-1-3` session. The package
-  configuration is present, but each reported action still needs to be checked
-  after installing the release. Do not assume an AppImage has installed its
-  desktop entry or MIME handler merely because the file exists.
+- **Cause found for AppImages:** the affected user's MIME settings associated
+  `application/vnd.appimage` with `zulucrypt-gui.desktop`. A user-level
+  `Run AppImage` handler now executes the selected AppImage directly, and
+  `1.0.1-1-5` ships that handler and selects it as the default. A live launch
+  loaded Obsidian's bundled Electron app. The separate Dolphin Share and HTML
+  Open With symptoms still need session confirmation.
 
 ## Hotspot and phone connection controls need hardware/session checks
 

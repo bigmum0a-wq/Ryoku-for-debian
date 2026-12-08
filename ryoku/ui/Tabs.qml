@@ -16,7 +16,6 @@ Flow {
     width: parent ? parent.width : implicitWidth
     spacing: Tokens.s2
     height: childrenRect.height
-    implicitHeight: childrenRect.height
 
     Repeater {
         model: tabs.options
